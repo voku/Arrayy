@@ -25,6 +25,7 @@
 
 #### Tests and tooling
 
+- the Composer dist archive no longer ships "phpstan-fixtures.neon"
 - Expand PHPUnit regression coverage for native and PHPDoc property validation, array shapes, JSON mapping, collections and Unicode case conversion.
 - Verify both legacy two-argument and explicit three-argument `Arrayy` generics with PHPStan 2.3.1 in CI.
 - Reject invalid generic consumer arguments with exact PHPStan `argument.type` diagnostic assertions (PR #190); the stricter `TData` bound remains deferred (issue #192).
