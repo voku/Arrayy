@@ -9,6 +9,12 @@
 - `remove()` no longer coerces null or floating-point removal keys into other key types. For example, removing key `1.5` no longer deletes integer key `1`; callers relying on that implicit conversion will observe different behavior.
 - `containsOnly($value, true)` is true only when every value at every depth matches. It returned true as soon as one matched, like `contains()`.
 - `moveElementToFirstPlace()` and `moveElementToLastPlace()` keep a moved nested array an array. They turned it into an `Arrayy` object.
+- `remove()` and `unset($a->{'n.q'})` with a path remove only that entry. They dropped everything outside the container `n`, in the original object too. They also remove a key that contains the separator itself, such as `'a.b'`. All of this applies to the old key of `replace()` as well. Below a scalar or another object they change nothing, where they threw an `Error`.
+- `delete()`, `pull()`, `clear()` and `unset($a['n.q'])` with a path keep `n` when it is a scalar or an object. They replaced it with null. A nested `Arrayy` or other `ArrayAccess` object now loses only the entry.
+- The string `'24'` finds the integer key `24`, as in a PHP array, in `$a['24']`, `isset()`, `offsetExists()`, `containsKey()`, `keyExists()`, `searchValue()`, `moveElementToFirstPlace()` and `moveElementToLastPlace()`, and in `where()` and `column()` for `Arrayy` items. They did not find it; `where()` and `column()` threw an `InvalidArgumentException`. The integer `24` also finds a string `'24'` that a generator yields.
+- `getColumn('24')` returns the values with the integer key `24`, and `getColumn('name', '24')` uses them as keys of the result, as `array_column()` does. They returned whole rows and a result without these keys.
+- Every method that reads by path finds an integer key of a nested `Arrayy` object, for example `get('n.0')`, `has()`, `isEmpty()`, `pull()`, `setAndGet()`, `group()`, `filterBy()`, `findBy()` and `$a->{'n.0'}`. Writing by path directly below such an entry, for example `set('n.0.q', …)`, `add()`, `swap()` and `$a['n.0.q'] = …`, behaves as for string keys: it throws a `RuntimeException` where the value was lost without an error.
+- `isEmpty($keys)` is true for a key with an empty nested array or `Arrayy` object. It was false.
 - `moveElement()` with a string key keeps the integer keys of the other elements. It renumbered them from 0.
 - `moveElement()` returns the array unchanged for a missing string key. It raised a warning and could add the key with the value null.
 
@@ -25,6 +31,9 @@
 - `intersection($search, true)` returns every identical value. It could miss matches, depending on the order of the values.
 - `initial()` returns an empty array when it drops more items than exist. It returned some of them.
 - `isEmpty($keys)` checks the given keys also for data that still comes from a generator, for example after `filter()`. It ignored them.
+- `$a['n.q']`, `isset()`, `offsetExists()`, `containsKey()`, `moveElementToFirstPlace()` and `moveElementToLastPlace()` no longer throw a `TypeError` when `n` is a scalar or an object. Except for wildcard paths they find every entry that `has()` finds.
+- `has()`, `get()`, `pull()` and `isEmpty()` no longer throw for `'n.q'` when `n` is an object with a property `q` that is not public or not initialized, or an object that rejects such offsets, such as `SplObjectStorage`. `'n.0'` finds and removes the first entry of a `SplQueue`.
+- `searchValue('n.q')` returns the value. It returned null with a warning, or threw a `TypeError` for an object `n`.
 - Avoid PHP 8 errors in `average()` for non-numeric entries; those entries contribute zero to the sum and remain in the divisor.
 - Preserve the historical `InvalidArgumentException` for invalid `uasort()` callbacks, including immutable sorting.
 - Restrict object property/method extraction to accessible, initialized properties and callable methods.

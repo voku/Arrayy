@@ -4409,6 +4409,405 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame(['a' => 1, 'n' => ['q' => ['r' => 1]], 'z' => 2], $arrayy->moveElementToFirstPlace('missing')->toArray());
     }
 
+    /**
+     * @return array<string, array{\Closure}>
+     */
+    public function removeByPathProvider(): array
+    {
+        return [
+            'remove()' => [static function (A $arrayy, string $path): void {
+                $arrayy->remove($path);
+            }],
+            'remove() with a list' => [static function (A $arrayy, string $path): void {
+                $arrayy->remove([$path]);
+            }],
+            'delete()' => [static function (A $arrayy, string $path): void {
+                $arrayy->delete($path);
+            }],
+            'clear()' => [static function (A $arrayy, string $path): void {
+                $arrayy->clear($path);
+            }],
+            'pull()' => [static function (A $arrayy, string $path): void {
+                $arrayy->pull($path);
+            }],
+            'unset() as array' => [static function (A $arrayy, string $path): void {
+                unset($arrayy[$path]);
+            }],
+            'unset() as object' => [static function (A $arrayy, string $path): void {
+                unset($arrayy->{$path});
+            }],
+        ];
+    }
+
+    /**
+     * @dataProvider removeByPathProvider
+     */
+    public function testRemoveByPathKeepsAllOtherData(\Closure $remove): void
+    {
+        $arrayy = new A(['n' => ['q' => 1, 'r' => ['s' => 2, 't' => null]], 'k' => 1]);
+        foreach (['n.q', 'n.r.t', 'n.missing', 'missing.q', 'k.q', 'n.r.s.x'] as $path) {
+            $remove($arrayy, $path);
+        }
+        static::assertSame(['n' => ['r' => ['s' => 2]], 'k' => 1], $arrayy->toArray());
+
+        $nested = new A(['q' => 1, 'r' => ['s' => 2, 't' => 3]]);
+        $storage = new \ArrayObject(['q' => 1, 'r' => ['s' => 2, 't' => 3], 'o' => new \ArrayObject(['u' => 1, 'v' => 2])]);
+        $object = (object) ['q' => ['s' => 1]];
+        $arrayy = new A(['a' => $nested, 'b' => $storage, 'c' => $object, 'd' => 'text', 'e' => null]);
+        foreach (['a.q', 'a.r.s', 'b.q', 'b.r.s', 'b.o.u', 'b.missing', 'c.q', 'c.q.s', 'd.0', 'd.q', 'd.0.q', 'e.q'] as $path) {
+            $remove($arrayy, $path);
+        }
+        static::assertSame(['a' => $nested, 'b' => $storage, 'c' => $object, 'd' => 'text', 'e' => null], $arrayy->toArray());
+        static::assertSame(['r' => ['t' => 3]], $nested->toArray());
+        static::assertSame(['r', 'o'], \array_keys($storage->getArrayCopy()));
+        static::assertSame(['t' => 3], $storage['r']);
+        static::assertSame(['v' => 2], $storage['o']->getArrayCopy());
+        static::assertSame(['s' => 1], $object->q);
+    }
+
+    /**
+     * @dataProvider removeByPathProvider
+     */
+    public function testRemoveByMissingPathDoesNotTouchObjects(\Closure $remove): void
+    {
+        $readOnly = new class(['r' => ['s' => 1, 't' => ['u' => 2]]]) extends \ArrayObject {
+            #[\ReturnTypeWillChange]
+            public function offsetSet($key, $value)
+            {
+                throw new \LogicException('read-only');
+            }
+        };
+        $data = \array_merge(['read' => $readOnly], self::objectsWithoutStringOffsets());
+        $arrayy = new A($data);
+
+        foreach (\array_keys($data) as $key) {
+            foreach (['q', 'q.x', 'r.missing', 'r.s.x', 'r.t.x'] as $below) {
+                $remove($arrayy, $key . '.' . $below);
+            }
+        }
+
+        static::assertSame($data, $arrayy->toArray());
+        static::assertSame(['r' => ['s' => 1, 't' => ['u' => 2]]], $readOnly->getArrayCopy());
+        static::assertCount(1, $data['storage']);
+        static::assertSame(['a', 'b'], $data['fixed']->toArray());
+        static::assertCount(1, $data['queue']);
+    }
+
+    /**
+     * @dataProvider removeByPathProvider
+     */
+    public function testRemoveByPathUsesIntegerOffsets(\Closure $remove): void
+    {
+        $queue = new \SplQueue();
+        $queue[] = 'a';
+        $queue[] = ['q' => 1, 'r' => 2];
+        $arrayy = new A(['n' => $queue]);
+
+        static::assertTrue($arrayy->has('n.1.q'));
+        static::assertTrue(isset($arrayy['n.1.q']));
+        static::assertSame(1, $arrayy['n.1.q']);
+        static::assertFalse($arrayy->has('n.2'));
+
+        $remove($arrayy, 'n.1.q');
+        static::assertSame(['r' => 2], $queue[1]);
+
+        $remove($arrayy, 'n.0');
+        static::assertCount(1, $queue);
+        static::assertSame(['r' => 2], $queue[0]);
+    }
+
+    /**
+     * @dataProvider removeByPathProvider
+     */
+    public function testRemoveByPathRespectsOffsetUnsetOfANestedArrayy(\Closure $remove): void
+    {
+        $locked = new class(['q' => 1]) extends A {
+            #[\ReturnTypeWillChange]
+            public function offsetUnset($offset)
+            {
+                throw new \LogicException('locked');
+            }
+        };
+
+        try {
+            $remove(new A(['n' => $locked]), 'n.q');
+            static::fail('offsetUnset() was not called');
+        } catch (\LogicException $e) {
+            static::assertSame('locked', $e->getMessage());
+        }
+        static::assertSame(['q' => 1], $locked->toArray());
+    }
+
+    public function testRemoveByPathWithADifferentSeparatorInside(): void
+    {
+        $nested = new A(['a' => ['b' => 1, 'c' => 2]]);
+        $arrayy = (new A(['n' => $nested]))->changeSeparator('/');
+
+        static::assertTrue(isset($arrayy['n/a.b']));
+        $arrayy->delete('n/a.b');
+        static::assertSame(['a' => ['c' => 2]], $nested->toArray());
+    }
+
+    public function testPropertiesOfObjectsAreReadAlikeByAllMethods(): void
+    {
+        $hidden = new class() {
+            /** @var int */
+            private $q = 1;
+
+            /** @var int */
+            protected $r = 2;
+
+            public int $s;
+
+            public function sum(): int
+            {
+                return $this->q + $this->r;
+            }
+        };
+        $magic = new class() {
+            /** @var int */
+            private $q = 1;
+
+            /** @return mixed */
+            public function __get(string $name)
+            {
+                return $this->{$name};
+            }
+
+            public function __isset(string $name): bool
+            {
+                return isset($this->{$name});
+            }
+        };
+        $arrayy = new A(['hidden' => $hidden, 'magic' => $magic, 'dom' => new \DOMDocument()]);
+
+        foreach (['hidden.q', 'hidden.r', 'hidden.s', 'magic.x'] as $path) {
+            static::assertFalse($arrayy->has($path), $path);
+            static::assertNull($arrayy->get($path), $path);
+            static::assertNull($arrayy->pull($path), $path);
+            static::assertTrue($arrayy->isEmpty($path), $path);
+            static::assertFalse(isset($arrayy[$path]), $path);
+            static::assertNull($arrayy[$path], $path);
+        }
+        static::assertSame(3, $hidden->sum());
+
+        foreach (['magic.q' => 1, 'dom.nodeName' => '#document'] as $path => $value) {
+            static::assertTrue($arrayy->has($path), $path);
+            static::assertTrue(isset($arrayy[$path]), $path);
+            static::assertSame($value, $arrayy[$path], $path);
+        }
+    }
+
+    public function testErrorsOfAMagicGetterAreNotHidden(): void
+    {
+        $broken = new class() {
+            /** @var int */
+            private $q = 1;
+
+            /** @return mixed */
+            public function __get(string $name)
+            {
+                return \intdiv($this->{$name}, 0);
+            }
+        };
+
+        $this->expectException(\DivisionByZeroError::class);
+        (new A(['n' => $broken]))->get('n.q');
+    }
+
+    public function testPathsFindIntegerKeysOfANestedArrayy(): void
+    {
+        $arrayy = new A(['n' => new A(['x', ['q' => 1]])]);
+
+        static::assertTrue($arrayy->has('n.0'));
+        static::assertSame('x', $arrayy->get('n.0'));
+        static::assertFalse($arrayy->isEmpty('n.0'));
+        static::assertSame(1, $arrayy->get('n.1.q'));
+        static::assertSame('x', $arrayy->pull('n.0'));
+        static::assertFalse($arrayy->has('n.0'));
+
+        $this->expectException(\RuntimeException::class);
+        $arrayy->set('n.1.q', 9);
+    }
+
+    public function testRemoveFindsAKeyThatContainsTheSeparator(): void
+    {
+        $arrayy = new A(static function (): \Generator {
+            yield 'a.b' => 1;
+            yield 'c' => 2;
+        });
+
+        static::assertSame(['c' => 2], $arrayy->remove('a.b')->toArray());
+    }
+
+    public function testSearchValueReadsAPath(): void
+    {
+        $arrayy = new A([24 => 'x', 'n' => ['q' => 1], 'o' => (object) ['q' => 2], 'null' => null]);
+
+        static::assertSame(['x'], $arrayy->searchValue('24')->toArray());
+        static::assertSame([1], $arrayy->searchValue('n.q')->toArray());
+        static::assertSame([2], $arrayy->searchValue('o.q')->toArray());
+        static::assertSame([null], $arrayy->searchValue('null')->toArray());
+        static::assertSame([['q' => 1]], $arrayy->searchValue('n')->toArray());
+        static::assertSame([['r' => 1]], (new A(['n' => ['q' => ['r' => 1]]]))->searchValue('n.q')->toArray());
+        static::assertSame([], $arrayy->searchValue('n.missing')->toArray());
+    }
+
+    public function testObjectsWithoutStringOffsetsHaveNoStringPath(): void
+    {
+        $data = self::objectsWithoutStringOffsets();
+        $arrayy = new A($data);
+
+        foreach (\array_keys($data) as $key) {
+            $path = $key . '.q';
+
+            static::assertFalse($arrayy->has($path), $path);
+            static::assertNull($arrayy->get($path), $path);
+            static::assertFalse($arrayy->offsetExists($path), $path);
+            static::assertFalse(isset($arrayy[$path]), $path);
+            static::assertNull($arrayy[$path], $path);
+            static::assertSame($data, $arrayy->moveElementToFirstPlace($path)->toArray(), $path);
+            static::assertSame($data, $arrayy->moveElementToLastPlace($path)->toArray(), $path);
+        }
+    }
+
+    /**
+     * @return array{storage: \SplObjectStorage<object, mixed>, fixed: \SplFixedArray<string>, queue: \SplQueue<string>, map: \WeakMap<object, mixed>, cache: \CachingIterator<string, int, \ArrayIterator<string, int>>}
+     */
+    private static function objectsWithoutStringOffsets(): array
+    {
+        $storage = new \SplObjectStorage();
+        $storage[new \stdClass()] = 1;
+        $queue = new \SplQueue();
+        $queue[] = 'a';
+
+        return [
+            'storage' => $storage,
+            'fixed'   => \SplFixedArray::fromArray(['a', 'b']),
+            'queue'   => $queue,
+            'map'     => new \WeakMap(),
+            'cache'   => new \CachingIterator(new \ArrayIterator(['q' => 1])),
+        ];
+    }
+
+    public function testPathsBelowNonArraysAreReadLikeHas(): void
+    {
+        $data = [
+            'scalar' => 'text',
+            'int'    => 2,
+            'null'   => null,
+            'array'  => ['q' => 1, 'r' => ['s' => 2]],
+            'arrayy' => new A(['q' => 1, 'r' => ['s' => 2]]),
+            'store'  => new \ArrayObject(['q' => 1, 'r' => ['s' => 2]]),
+            'object' => (object) ['q' => 1, 'r' => ['s' => 2]],
+        ];
+        $arrayy = new A($data);
+
+        foreach (\array_keys($data) as $key) {
+            foreach (['q' => 1, 'r.s' => 2, '0' => null, 'missing' => null, 'q.x' => null] as $below => $value) {
+                $path = $key . '.' . $below;
+                $exists = $value !== null && !\in_array($key, ['scalar', 'int', 'null'], true);
+
+                static::assertSame($exists, $arrayy->has($path), $path);
+                static::assertSame($exists, $arrayy->offsetExists($path), $path);
+                static::assertSame($exists, isset($arrayy[$path]), $path);
+                static::assertSame($exists ? $value : null, $arrayy[$path], $path);
+
+                $first = $data;
+                if ($exists) {
+                    $first = [$key => $data[$key]] + $data;
+                }
+                static::assertSame($first, $arrayy->moveElementToFirstPlace($path)->toArray(), $path);
+                static::assertSame($data, $arrayy->moveElementToLastPlace($path)->toArray(), $path);
+            }
+        }
+    }
+
+    public function testNumericStringKeysFindIntegerKeys(): void
+    {
+        $data = [24 => 'x', 'b' => 'y', -3 => null];
+        $arrayy = new A($data);
+
+        foreach (['24', '-3'] as $key) {
+            static::assertTrue($arrayy->keyExists($key));
+            static::assertTrue($arrayy->containsKey($key));
+            static::assertTrue($arrayy->offsetExists($key));
+            static::assertTrue(isset($arrayy[$key]));
+            static::assertTrue(isset($arrayy->{$key}));
+            static::assertSame($data[$key], $arrayy[$key]);
+        }
+        foreach (['024', '24.0', ' 24', '+24', '1.5', ''] as $key) {
+            static::assertFalse($arrayy->keyExists($key), $key);
+            static::assertFalse(isset($arrayy[$key]), $key);
+        }
+
+        static::assertSame([-3 => null, 24 => 'x', 'b' => 'y'], $arrayy->moveElementToFirstPlace('-3')->toArray());
+        static::assertSame(['b' => 'y', -3 => null, 24 => 'x'], $arrayy->moveElementToLastPlace('24')->toArray());
+    }
+
+    public function testGetColumnFindsIntegerKeys(): void
+    {
+        $rows = [[24 => 'x', 'k' => 'a'], [24 => 'y', 'k' => 'b']];
+
+        foreach ([$rows, [new A($rows[0]), new A($rows[1])]] as $data) {
+            $arrayy = new A($data);
+
+            foreach ([24, '24'] as $key) {
+                static::assertSame(['x', 'y'], $arrayy->getColumn($key)->toArray());
+                static::assertSame(['x' => 'a', 'y' => 'b'], $arrayy->getColumn('k', $key)->toArray());
+                static::assertSame(['x' => 'x', 'y' => 'y'], $arrayy->getColumn($key, $key)->toArray());
+                static::assertSame(['x' => $rows[0], 'y' => $rows[1]], $arrayy->getColumn(null, $key)->toArray(true));
+            }
+
+            foreach (['024', '24.0', ' 24'] as $key) {
+                static::assertSame(['a', 'b'], $arrayy->getColumn('k', $key)->toArray());
+                static::assertSame($rows, $arrayy->getColumn($key)->toArray(true));
+            }
+        }
+
+        $row = static function (): \Generator {
+            yield '24' => 'x';
+        };
+        foreach ([24, '24'] as $key) {
+            $arrayy = new A([A::createFromGeneratorFunction($row)]);
+            static::assertSame(['x'], $arrayy->getColumn($key)->toArray());
+        }
+    }
+
+    public function testNumericKeysAreFoundInAGenerator(): void
+    {
+        $lazy = static function (): A {
+            return new A(static function (): \Generator {
+                yield 'b' => 'y';
+                yield '24' => 'x';
+            });
+        };
+
+        foreach ([24, '24'] as $key) {
+            static::assertTrue($lazy()->keyExists($key));
+            static::assertTrue($lazy()->containsKey($key));
+            static::assertTrue($lazy()->offsetExists($key));
+            static::assertTrue(isset($lazy()[$key]));
+            static::assertSame('x', $lazy()[$key]);
+            static::assertSame([24 => 'x', 'b' => 'y'], $lazy()->moveElementToFirstPlace($key)->toArray());
+        }
+        static::assertFalse($lazy()->keyExists('024'));
+        static::assertSame('n', (new A(['n' => 24]))->flip()['24']);
+    }
+
+    public function testIsEmptyWithKeysLooksIntoNestedArrays(): void
+    {
+        $arrayy = new A(['a' => [], 'b' => new A(), 'c' => ['d' => []], 'e' => [0], 'f' => new A([null])]);
+
+        static::assertTrue($arrayy->isEmpty('a'));
+        static::assertTrue($arrayy->isEmpty('b'));
+        static::assertTrue($arrayy->isEmpty(['a', 'b', 'c.d', 'missing']));
+        static::assertFalse($arrayy->isEmpty('c'));
+        static::assertFalse($arrayy->isEmpty('e'));
+        static::assertFalse($arrayy->isEmpty('f'));
+        static::assertFalse($arrayy->isEmpty(['a', 'e']));
+    }
+
     public function testIntersectionWithKeptKeysFindsEveryIdenticalValue(): void
     {
         $object = new \stdClass();
