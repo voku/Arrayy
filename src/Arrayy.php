@@ -1479,7 +1479,20 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function containsOnly($value, bool $recursive = false, bool $strict = true): bool
     {
         if ($recursive === true) {
-            return $this->in_array_recursive($value, $this->toArray(), $strict);
+            $array = $this->toArray();
+            $found = false;
+            $onlyValue = true;
+            \array_walk_recursive(
+                $array,
+                static function ($item) use ($value, $strict, &$found, &$onlyValue): void {
+                    $found = true;
+                    if ($strict ? $item !== $value : $item != $value) {
+                        $onlyValue = false;
+                    }
+                }
+            );
+
+            return $found && $onlyValue;
         }
 
         /** @noinspection PhpParameterByRefIsNotUsedAsReferenceInspection */
@@ -3794,7 +3807,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function initial(int $to = 1): self
     {
-        return $this->firstsImmutable(\count($this->toArray(), \COUNT_NORMAL) - $to);
+        return $this->firstsImmutable(\max(0, \count($this->toArray(), \COUNT_NORMAL) - $to));
     }
 
     /**
@@ -3817,16 +3830,12 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function intersection(array $search, bool $keepKeys = false): self
     {
         if ($keepKeys) {
-            /**
-             * @psalm-suppress MissingClosureReturnType
-             * @psalm-suppress MissingClosureParamType
-             */
+            // array_uintersect() needs a callback that orders its values, which arbitrary values do not have.
             return static::create(
-                \array_uintersect(
+                \array_filter(
                     $this->toArray(),
-                    $search,
-                    static function ($a, $b) {
-                        return $a === $b ? 0 : -1;
+                    static function ($value) use ($search): bool {
+                        return \in_array($value, $search, true);
                     }
                 ),
                 $this->iteratorClass,
@@ -3957,12 +3966,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function isEmpty($keys = null): bool
     {
-        if ($this->generator) {
-            return $this->toArray() === [];
-        }
-
         if ($keys === null) {
-            return $this->array === [];
+            return $this->generator ? $this->toArray() === [] : $this->array === [];
         }
 
         foreach ((array) $keys as $key) {
@@ -4824,19 +4829,13 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             \array_splice($array, (int) $to, 0, $tmp);
             $output = $array;
         } elseif ((string) $from === $from) {
-            $indexToMove = \array_search($from, \array_keys($array), true);
-            $itemToMove = $array[$from];
-            if ($indexToMove !== false) {
-                \array_splice($array, $indexToMove, 1);
-            }
-            $i = 0;
-            $output = [];
-            foreach ($array as $key => $item) {
-                if ($i === $to) {
-                    $output[$from] = $itemToMove;
-                }
-                $output[$key] = $item;
-                ++$i;
+            $output = $array;
+            if (\array_key_exists($from, $array)) {
+                unset($array[$from]);
+                // array_slice() counts positions like array_splice() above and keeps the keys.
+                $output = \array_slice($array, 0, (int) $to, true)
+                          + [$from => $output[$from]]
+                          + \array_slice($array, (int) $to, null, true);
             }
         } else {
             $output = [];
@@ -4868,7 +4867,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $array = $this->toArray();
 
         if ($this->offsetExists($key)) {
-            $tmpValue = $this->get($key);
+            $tmpValue = $this->getUnwrappedValue($array, $key);
             unset($array[$key]);
             $array = [$key => $tmpValue] + $array;
         }
@@ -4899,7 +4898,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $array = $this->toArray();
 
         if ($this->offsetExists($key)) {
-            $tmpValue = $this->get($key);
+            $tmpValue = $this->getUnwrappedValue($array, $key);
             unset($array[$key]);
             $array += [$key => $tmpValue];
         }
@@ -7969,6 +7968,28 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         return false;
+    }
+
+    /**
+     * Get the value of an existing key or path, without get()'s conversion of a nested array into an object.
+     *
+     * @param array<mixed> $array
+     * @param int|string   $key
+     *
+     * @return mixed
+     */
+    private function getUnwrappedValue(array $array, $key)
+    {
+        if (\array_key_exists($key, $array)) {
+            return $array[$key];
+        }
+
+        $value = $array;
+        foreach (\explode($this->pathSeparator, (string) $key) as $segment) {
+            $value = $value[$segment];
+        }
+
+        return $value;
     }
 
     /**

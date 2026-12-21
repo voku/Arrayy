@@ -4351,6 +4351,132 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $newArr2->toArray());
     }
 
+    /**
+     * @dataProvider moveElementStringKeyProvider()
+     *
+     * @param mixed                    $to
+     * @param array<int|string, mixed> $expected
+     */
+    public function testMoveElementNeverLosesAStringKey(string $from, $to, array $expected): void
+    {
+        $arrayy = new A(['A' => 'a', 'B' => null, 7 => 'c', 'D' => ['d']]);
+
+        static::assertSame($expected, $arrayy->moveElement($from, $to)->toArray());
+    }
+
+    /**
+     * @return array<string, array{string, mixed, array<int|string, mixed>}>
+     */
+    public function moveElementStringKeyProvider(): array
+    {
+        $unchanged = ['A' => 'a', 'B' => null, 7 => 'c', 'D' => ['d']];
+        $aLast = ['B' => null, 7 => 'c', 'D' => ['d'], 'A' => 'a'];
+
+        return [
+            'to the first position'     => ['D', 0, ['D' => ['d'], 'A' => 'a', 'B' => null, 7 => 'c']],
+            'to a middle position'      => ['A', 2, ['B' => null, 7 => 'c', 'A' => 'a', 'D' => ['d']]],
+            'to the last position'      => ['A', 3, $aLast],
+            'beyond the last position'  => ['A', 9, $aLast],
+            'stay at the last position' => ['D', 3, $unchanged],
+            'negative position'         => ['A', -1, ['B' => null, 7 => 'c', 'A' => 'a', 'D' => ['d']]],
+            'before the first position' => ['D', -9, ['D' => ['d'], 'A' => 'a', 'B' => null, 7 => 'c']],
+            'null value'                => ['B', 3, ['A' => 'a', 7 => 'c', 'D' => ['d'], 'B' => null]],
+            'numeric key to the front'  => ['7', 0, [7 => 'c', 'A' => 'a', 'B' => null, 'D' => ['d']]],
+            'numeric key to the end'    => ['7', 3, ['A' => 'a', 'B' => null, 'D' => ['d'], 7 => 'c']],
+            'missing key'               => ['X', 1, $unchanged],
+            'missing key, too far'      => ['X', 9, $unchanged],
+        ];
+    }
+
+    public function testMoveElementCountsPositionsAlikeForIntegerAndStringKeys(): void
+    {
+        foreach ([-9, -4, -3, -1, 0, 1, 3, 4, 9] as $to) {
+            static::assertSame(
+                (new A(['a', 'b', 'c', 'd']))->moveElement(1, $to)->toArray(),
+                \array_values((new A(['A' => 'a', 'B' => 'b', 'C' => 'c', 'D' => 'd']))->moveElement('B', $to)->toArray()),
+                'position ' . $to
+            );
+        }
+    }
+
+    public function testMoveElementToFirstAndLastPlaceKeepNestedArrays(): void
+    {
+        $arrayy = new A(['a' => 1, 'n' => ['q' => ['r' => 1]], 'z' => 2]);
+
+        static::assertSame(['n' => ['q' => ['r' => 1]], 'a' => 1, 'z' => 2], $arrayy->moveElementToFirstPlace('n')->toArray());
+        static::assertSame(['a' => 1, 'z' => 2, 'n' => ['q' => ['r' => 1]]], $arrayy->moveElementToLastPlace('n')->toArray());
+        static::assertSame(['a' => 1, 'n' => ['q' => ['r' => 1]], 'z' => 2], $arrayy->moveElementToLastPlace('n.q')->toArray());
+        static::assertSame(['a' => 1, 'n' => ['q' => ['r' => 1]], 'z' => 2], $arrayy->moveElementToFirstPlace('missing')->toArray());
+    }
+
+    public function testIntersectionWithKeptKeysFindsEveryIdenticalValue(): void
+    {
+        $object = new \stdClass();
+        $arrayy = new A(['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 1, 'f' => [1], 'g' => $object, 'h' => null]);
+
+        static::assertSame(['a' => 1, 'c' => 3, 'd' => 4, 'e' => 1], $arrayy->intersection([4, 1, 3], true)->toArray());
+        static::assertSame(['f' => [1], 'g' => $object, 'h' => null], $arrayy->intersection([null, $object, '2', [1], new \stdClass()], true)->toArray());
+        static::assertSame([], $arrayy->intersection([], true)->toArray());
+    }
+
+    public function testInitialIsEmptyWhenMoreItemsAreDroppedThanExist(): void
+    {
+        foreach ([3, 4, 5, 9] as $to) {
+            static::assertSame([], (new A([1, 2, 3]))->initial($to)->toArray(), 'drop ' . $to);
+        }
+        static::assertSame([1], (new A([1, 2, 3]))->initial(2)->toArray());
+        static::assertSame([1, 2, 3], (new A([1, 2, 3]))->initial(0)->toArray());
+    }
+
+    public function testIsEmptyReadsTheKeysOfAGenerator(): void
+    {
+        $lazy = static function (): A {
+            return (new A(['empty' => '', 'filled' => 1, 'dropped' => false]))->filter(
+                static function ($value): bool {
+                    return $value !== false;
+                }
+            );
+        };
+
+        static::assertTrue($lazy()->isEmpty('empty'));
+        static::assertTrue($lazy()->isEmpty(['empty', 'dropped']));
+        static::assertFalse($lazy()->isEmpty('filled'));
+        static::assertFalse($lazy()->isEmpty(['empty', 'filled']));
+        static::assertFalse($lazy()->isEmpty());
+        static::assertTrue(A::createFromGeneratorFunction(static function (): \Generator {
+            yield from [];
+        })->isEmpty());
+    }
+
+    /**
+     * @dataProvider containsOnlyRecursiveProvider()
+     *
+     * @param array<mixed> $array
+     * @param mixed        $value
+     */
+    public function testContainsOnlyRecursive(array $array, $value, bool $strict, bool $expected): void
+    {
+        static::assertSame($expected, (new A($array))->containsOnly($value, true, $strict));
+    }
+
+    /**
+     * @return array<string, array{array<mixed>, mixed, bool, bool}>
+     */
+    public function containsOnlyRecursiveProvider(): array
+    {
+        return [
+            'other value at the end'       => [[1, 2], 1, true, false],
+            'other value at the start'     => [[2, 1], 1, true, false],
+            'other value nested'           => [[1, [1, [2]]], 1, true, false],
+            'only the value, nested'       => [[1, [1, [1]]], 1, true, true],
+            'other type, strict'           => [[1, ['1']], 1, true, false],
+            'other type, loose'            => [[1, ['1']], 1, false, true],
+            'other value, loose'           => [[1, ['2']], 1, false, false],
+            'no value'                     => [[], 1, true, false],
+            'no value, only nested arrays' => [[[], [[]]], 1, true, false],
+        ];
+    }
+
     public function testNested(): void
     {
         $array = [
