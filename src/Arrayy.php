@@ -239,7 +239,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *
      * @template TAccessKey of key-of<TData>
      * @phpstan-param TAccessKey $key
-     * @phpstan-return TData[TAccessKey]|null|self<array-key,T,array<array-key,T>>
+     * @phpstan-return (TData[TAccessKey] is array ? self<key-of<TData[TAccessKey]&array<array-key,mixed>>&array-key,value-of<TData[TAccessKey]&array<array-key,mixed>>,TData[TAccessKey]&array<array-key,mixed>> : TData[TAccessKey])|null
      */
     public function &__get($key)
     {
@@ -780,7 +780,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *
      * @template TOffset of key-of<TData>
      * @phpstan-param TOffset $offset
-     * @phpstan-return TData[TOffset]|null
+     * @phpstan-return (TData[TOffset] is array ? self<key-of<TData[TOffset]&array<array-key,mixed>>&array-key,value-of<TData[TOffset]&array<array-key,mixed>>,TData[TOffset]&array<array-key,mixed>> : TData[TOffset])|null
      */
     #[\ReturnTypeWillChange]
     public function &offsetGet($offset)

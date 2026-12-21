@@ -8,6 +8,14 @@ parameters:
         -
             message: '#^Parameter \#1 \$data of static method Arrayy\\Arrayy<.*>::create\(\) expects .*, .* given\.$#'
             path: %currentWorkingDirectory%/src/Arrayy.php
+        # Since PHPStan 2.3.3, the tentative return types of built-in methods count as native.
+        # These sort overrides return $this for fluent chaining instead of ArrayObject's `true`;
+        # that is public API, and #[\ReturnTypeWillChange] keeps PHP from reporting it.
+        -
+            identifier: method.childReturnType
+            message: '#^Return type \(static\(Arrayy\\Arrayy<.+>\)\) of method Arrayy\\Arrayy::(asort|ksort|natcasesort|natsort|uasort|uksort)\(\) should be compatible with return type \((true|bool)\) of method ArrayObject<.+>::(asort|ksort|natcasesort|natsort|uasort|uksort)\(\)$#'
+            path: %currentWorkingDirectory%/src/Arrayy.php
+            count: 6
 
 services:
     -

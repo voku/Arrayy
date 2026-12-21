@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@2.40.0
+        uses: shivammathur/setup-php@2.41.0
         with:
           php-version: ${{ matrix.php }}
           coverage: xdebug
@@ -67,6 +67,7 @@ jobs:
         run: |
           php vendor/bin/phpstan analyse
           php vendor/bin/phpstan analyse -c phpstan.neon --no-progress tests/PHPStan/LegacyTwoParameterArrayy.php
+          php vendor/bin/phpstan analyse -c phpstan.neon --no-progress tests/PHPStan/CreateFactoryInference.php
           php vendor/bin/phpstan analyse -c phpstan.neon --no-progress tests/PHPStan/PortableGenericReturnUsage.php
           php vendor/bin/phpstan analyse -c phpstan.neon --no-progress tests/PHPStan/KeyMutationPositiveUsage.php
           if php vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=json tests/PHPStan/KeyMutationNegativeUsage.php > /tmp/arrayy-key-mutation-negative.json; then
@@ -162,10 +163,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           coverage: pcov
