@@ -43,3 +43,18 @@ function assertExplicitArrayShapeArrayy(Arrayy $arrayy): void
 {
     \PHPStan\Testing\assertType('int|null', $arrayy['id']);
 }
+
+/**
+ * A nested array offset is wrapped as Arrayy without losing the inner shape.
+ *
+ * @param Arrayy<'outer', array{id: int}, array{outer: array{id: int}}> $arrayy
+ */
+function assertNestedArrayyOffset(Arrayy $arrayy): void
+{
+    $nested = $arrayy['outer'];
+    \PHPStan\Testing\assertType("Arrayy\\Arrayy<'id', int, array{id: int}>|null", $nested);
+
+    if ($nested !== null) {
+        \PHPStan\Testing\assertType('int|null', $nested['id']);
+    }
+}
