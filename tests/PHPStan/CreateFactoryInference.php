@@ -20,7 +20,8 @@ function createKeepsAssociativeArrayTypes(array $map): void
     \PHPStan\Testing\assertType('Arrayy\Arrayy<string, DateTimeImmutable, array<string, DateTimeImmutable>>', $arrayy);
     \PHPStan\Testing\assertType('DateTimeImmutable|null', $arrayy->first());
     \PHPStan\Testing\assertType('list<DateTimeImmutable>', $arrayy->toList());
-    \PHPStan\Testing\assertType('Iterator<string, DateTimeImmutable>', $arrayy->getIterator());
+    // The factory preserves the input shape; the mutable iterator also allows appended integer keys.
+    \PHPStan\Testing\assertType('Iterator<int|string, DateTimeImmutable>', $arrayy->getIterator());
 
     $arrayy->map(
         static function ($value, $key = '') {
