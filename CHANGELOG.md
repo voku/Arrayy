@@ -1,6 +1,6 @@
 # Changelog
 
-### 7.11.0 (unreleased)
+### 7.11.0 (2026-12-22)
 
 #### Compatibility and behavior
 
@@ -24,6 +24,8 @@
 #### Added and improved
 
 - Introduce an optional third PHPStan generic `TData` on `Arrayy<TKey, T, TData>` for precise array-shape and offset types. Existing `Arrayy<TKey, T>` annotations remain supported by a default; native public method signatures are unchanged.
+- PHPStan keeps the key and value types of an array passed to `Arrayy\create()`: for an `array<string, Foo>`, `create($map)->first()` is `Foo|null` instead of `mixed`. Other input is inferred as before (PR #195).
+- PHPStan infers a nested array read with `$a['user']` as an `Arrayy` object, as at runtime, and keeps its shape (PR #198).
 - Add opt-in PHPStan dynamic return-type inference for `Arrayy::meta()`, with an example service registration in the README.
 - Expand reflection-based parsing for native properties and PHPDoc types with `TypeCheckPhpDoc` helpers.
 - Improve JSON mapping for simple-typed members in Arrayy collections and ordinary object input.
@@ -47,7 +49,7 @@
 
 - the Composer dist archive no longer ships "phpstan-fixtures.neon"
 - Expand PHPUnit regression coverage for native and PHPDoc property validation, array shapes, JSON mapping, collections and Unicode case conversion.
-- Verify both legacy two-argument and explicit three-argument `Arrayy` generics with PHPStan 2.3.1 in CI.
+- Verify both legacy two-argument and explicit three-argument `Arrayy` generics with PHPStan in CI.
 - Reject invalid generic consumer arguments with exact PHPStan `argument.type` diagnostic assertions (PR #190); the stricter `TData` bound remains deferred (issue #192).
 - Run PHPUnit across PHP 8.0–8.5, including a lowest-dependency PHP 8.0 build.
 - Enforce Infection mutation gates in a dedicated CI job (MSI >=65%, covered MSI >=75%, timeouts counted as escapes).
