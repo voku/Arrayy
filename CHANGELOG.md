@@ -7,6 +7,10 @@
 - Property validation now supports native PHP property types, union/intersection types and PHPDoc array shapes, including optional keys and inherited properties. `Foo[]` validates every element instead of accepting an array when only one matches; empty arrays are accepted. Previously tolerated invalid input can now raise `TypeError`.
 - `changeKeyCase()` uses Unicode simple case mapping where available for consistent results across PHP 8.0–8.5. Certain characters with multi-character case mappings may yield different keys.
 - `remove()` no longer coerces null or floating-point removal keys into other key types. For example, removing key `1.5` no longer deletes integer key `1`; callers relying on that implicit conversion will observe different behavior.
+- `containsOnly($value, true)` is true only when every value at every depth matches. It returned true as soon as one matched, like `contains()`.
+- `moveElementToFirstPlace()` and `moveElementToLastPlace()` keep a moved nested array an array. They turned it into an `Arrayy` object.
+- `moveElement()` with a string key keeps the integer keys of the other elements. It renumbered them from 0.
+- `moveElement()` returns the array unchanged for a missing string key. It raised a warning and could add the key with the value null.
 
 #### Added and improved
 
@@ -17,6 +21,10 @@
 
 #### Fixed
 
+- `moveElement()` no longer loses the element when a string key moves to the last position, beyond it or to a negative position. Positions now count as for integer keys.
+- `intersection($search, true)` returns every identical value. It could miss matches, depending on the order of the values.
+- `initial()` returns an empty array when it drops more items than exist. It returned some of them.
+- `isEmpty($keys)` checks the given keys also for data that still comes from a generator, for example after `filter()`. It ignored them.
 - Avoid PHP 8 errors in `average()` for non-numeric entries; those entries contribute zero to the sum and remain in the divisor.
 - Preserve the historical `InvalidArgumentException` for invalid `uasort()` callbacks, including immutable sorting.
 - Restrict object property/method extraction to accessible, initialized properties and callable methods.
