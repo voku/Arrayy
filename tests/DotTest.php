@@ -132,7 +132,7 @@ final class DotTest extends \PHPUnit\Framework\TestCase
         $dot = new Arrayy(['foo' => 'bar', 'baz' => 'qux', 'lall' => 'foo']);
         $dot->clear(['foo.bar', 'baz']);
 
-        static::assertSame(['foo' => null, 'lall' => 'foo'], $dot->getAll());
+        static::assertSame(['foo' => 'bar', 'lall' => 'foo'], $dot->getAll());
     }
 
     public function testClearAll(): void

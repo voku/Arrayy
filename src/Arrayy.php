@@ -732,8 +732,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
         \assert(\is_int($offset) || \is_string($offset));
 
-        $offsetExists = $this->keyExists($offset);
-        if ($offsetExists === true) {
+        if ($this->keyExists($offset)) {
             return true;
         }
 
@@ -750,24 +749,12 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             &&
             \strpos($offset, $this->pathSeparator) !== false
         ) {
-            $explodedPath = \explode($this->pathSeparator, (string) $offset);
-            /** @var string $lastOffset - helper for phpstan */
-            $lastOffset = \array_pop($explodedPath);
-            $containerPath = \implode($this->pathSeparator, $explodedPath);
+            $this->generatorToArray();
 
-            /**
-             * @psalm-suppress MissingClosureReturnType
-             * @psalm-suppress MissingClosureParamType
-             */
-            $this->callAtPath(
-                $containerPath,
-                static function ($container) use ($lastOffset, &$offsetExists) {
-                    $offsetExists = \array_key_exists($lastOffset, $container);
-                }
-            );
+            return $this->entryAtPath($offset) !== null;
         }
 
-        return $offsetExists;
+        return false;
     }
 
     /**
@@ -834,51 +821,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     #[\ReturnTypeWillChange]
     public function offsetUnset($offset)
     {
-        $this->generatorToArray();
-
-        if ($this->array === []) {
-            return;
-        }
-
-        if ($this->keyExists($offset)) {
-            unset($this->array[$offset]);
-
-            return;
-        }
-
-        /**
-         * https://github.com/vimeo/psalm/issues/2536
-         *
-         * @psalm-suppress PossiblyInvalidArgument
-         * @psalm-suppress InvalidScalarArgument
-         */
-        if (
-            $this->pathSeparator
-            &&
-            (string) $offset === $offset
-            &&
-            \strpos($offset, $this->pathSeparator) !== false
-        ) {
-            $path = \explode($this->pathSeparator, (string) $offset);
-            $pathToUnset = \array_pop($path);
-
-            /**
-             * @psalm-suppress MissingClosureReturnType
-             * @psalm-suppress MissingClosureParamType
-             */
-            $this->callAtPath(
-                \implode($this->pathSeparator, $path),
-                static function (&$offset) use ($pathToUnset) {
-                    if (\is_array($offset)) {
-                        unset($offset[$pathToUnset]);
-                    } else {
-                        $offset = null;
-                    }
-                }
-            );
-        }
-
-        unset($this->array[$offset]);
+        $this->unsetOffset($offset);
     }
 
     /**
@@ -3116,26 +3059,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $usedArrayTmp = $usedArray; // do not use the reference for dot-annotations
 
             foreach ($segments as $segment) {
-                if (
-                    (
-                        \is_array($usedArrayTmp)
-                        ||
-                        $usedArrayTmp instanceof \ArrayAccess
-                    )
-                    &&
-                    isset($usedArrayTmp[$segment])
-                ) {
-                    $usedArrayTmp = $usedArrayTmp[$segment];
-
-                    continue;
-                }
-
-                if (
-                    \is_object($usedArrayTmp) === true
-                    &&
-                    \property_exists($usedArrayTmp, $segment)
-                ) {
-                    $usedArrayTmp = $usedArrayTmp->{$segment};
+                $entry = $this->entryOf($usedArrayTmp, $segment, false);
+                if ($entry !== null) {
+                    $usedArrayTmp = $entry[0];
 
                     continue;
                 }
@@ -3355,7 +3281,16 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 }
             };
         } else {
-            $generator = function () use ($columnKey, $indexKey) {
+            // "24" and 24 are the same key, as in "array_column()"
+            $isKey = static function ($key, $keyInner): bool {
+                return $key === $keyInner
+                       ||
+                       (\is_string($key) && \is_int($keyInner) && $key === (string) $keyInner)
+                       ||
+                       (\is_int($key) && \is_string($keyInner) && (string) $key === $keyInner);
+            };
+
+            $generator = function () use ($columnKey, $indexKey, $isKey) {
                 foreach ($this->getGenerator() as $value) {
                     // reset
                     $newKey = null;
@@ -3364,18 +3299,18 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
                     if ($indexKey !== null) {
                         foreach ($value as $keyInner => $valueInner) {
-                            if ($indexKey === $keyInner) {
+                            if ($isKey($indexKey, $keyInner)) {
                                 $newKey = $valueInner;
                             }
 
-                            if ($columnKey === $keyInner) {
+                            if ($isKey($columnKey, $keyInner)) {
                                 $newValue = $valueInner;
                                 $newValueFound = true;
                             }
                         }
                     } else {
                         foreach ($value as $keyInner => $valueInner) {
-                            if ($columnKey === $keyInner) {
+                            if ($isKey($columnKey, $keyInner)) {
                                 $newValue = $valueInner;
                                 $newValueFound = true;
                             }
@@ -3971,7 +3906,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         foreach ((array) $keys as $key) {
-            if (!empty($this->get($key))) {
+            $value = $this->get($key);
+            if ($value instanceof self ? !$value->isEmpty() : !empty($value)) {
                 return false;
             }
         }
@@ -4118,8 +4054,16 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function keyExists($key): bool
     {
+        if (\is_string($key)) {
+            // php cast numeric "string"-index into "int"-index
+            $key = \array_key_first([$key => true]);
+        }
+
+        // ... but a generator can still yield the "string"-index
+        $stringKey = \is_int($key) ? (string) $key : $key;
+
         foreach ($this->getGenerator() as $keyTmp => $value) {
-            if ($key === $keyTmp) {
+            if ($key === $keyTmp || $stringKey === $keyTmp) {
                 return true;
             }
         }
@@ -4867,7 +4811,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $array = $this->toArray();
 
         if ($this->offsetExists($key)) {
-            $tmpValue = $this->getUnwrappedValue($array, $key);
+            if (!\array_key_exists($key, $array)) {
+                // a path moves the top-level element that contains it
+                $key = \explode($this->pathSeparator, (string) $key)[0];
+            }
+            $tmpValue = $array[$key];
             unset($array[$key]);
             $array = [$key => $tmpValue] + $array;
         }
@@ -4897,8 +4845,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         $array = $this->toArray();
 
-        if ($this->offsetExists($key)) {
-            $tmpValue = $this->getUnwrappedValue($array, $key);
+        if ($this->offsetExists($key) && \array_key_exists($key, $array)) {
+            $tmpValue = $array[$key];
             unset($array[$key]);
             $array += [$key => $tmpValue];
         }
@@ -6217,7 +6165,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         if ($this->offsetExists($index)) {
-            $return = [$this->array[$index]];
+            $this->generatorToArray();
+            $return = \array_key_exists($index, $this->array)
+                ? [$this->array[$index]]
+                : ($this->entryAtPath((string) $index) ?? []);
         }
 
         return static::create(
@@ -7971,25 +7922,202 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Get the value of an existing key or path, without get()'s conversion of a nested array into an object.
+     * Get one entry of an array, an "\ArrayAccess" or an object.
      *
-     * @param array<mixed> $array
-     * @param int|string   $key
+     * @param mixed  $container
+     * @param string $segment
+     * @param bool   $withNull  <p>Whether an array or "\ArrayAccess" entry with the value null counts as existing.</p>
+     *
+     * @return array{0: mixed}|null
+     *                               <p>The value in an array, or null if there is no such entry.</p>
+     */
+    private function entryOf($container, string $segment, bool $withNull): ?array
+    {
+        if (\is_array($container)) {
+            if (isset($container[$segment]) || ($withNull && \array_key_exists($segment, $container))) {
+                return [$container[$segment]];
+            }
+
+            return null;
+        }
+
+        if ($container instanceof \ArrayAccess) {
+            $offset = $this->existingOffset($container, $segment);
+            if ($offset !== null && ($withNull || isset($container[$offset]))) {
+                return [$container[$offset]];
+            }
+        }
+
+        if (\is_object($container) && \property_exists($container, $segment)) {
+            try {
+                return [$this->readProperty($container, $segment)];
+            } catch (\Error $e) {
+                if (\get_class($e) !== \Error::class) {
+                    throw $e; // raised inside of "__get()"
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the entry at a path of the current array, see "entryOf()".
+     *
+     * @param string $path
+     *
+     * @return array{0: mixed}|null
+     */
+    private function entryAtPath(string $path): ?array
+    {
+        if (!$this->pathSeparator) {
+            return null;
+        }
+
+        $entry = [$this->array];
+        foreach (\explode($this->pathSeparator, $path) as $segment) {
+            $entry = $this->entryOf($entry[0], $segment, true);
+            if ($entry === null) {
+                return null;
+            }
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Read a property. PHP raises an "\Error" if it is not accessible or not initialized.
+     *
+     * @param object $object
+     * @param string $property
      *
      * @return mixed
      */
-    private function getUnwrappedValue(array $array, $key)
+    private function readProperty($object, string $property)
     {
-        if (\array_key_exists($key, $array)) {
-            return $array[$key];
+        return $object->{$property};
+    }
+
+    /**
+     * Get the offset with which an object has an entry: "SplQueue" and others accept only "int"-offsets,
+     * "SplObjectStorage" and others accept neither, and reject them with an exception.
+     *
+     * @param \ArrayAccess<mixed, mixed> $object
+     * @param string                     $segment
+     *
+     * @return int|string|null
+     */
+    private function existingOffset(\ArrayAccess $object, string $segment)
+    {
+        $offsets = (string) (int) $segment === $segment ? [$segment, (int) $segment] : [$segment];
+        foreach ($offsets as $offset) {
+            try {
+                if ($object->offsetExists($offset)) {
+                    return $offset;
+                }
+            } catch (\TypeError | \BadMethodCallException $e) {
+                continue;
+            }
         }
 
-        $value = $array;
-        foreach (\explode($this->pathSeparator, (string) $key) as $segment) {
-            $value = $value[$segment];
+        return null;
+    }
+
+    /**
+     * @param mixed $offset
+     *
+     * @return void
+     */
+    private function unsetOffset($offset)
+    {
+        $this->generatorToArray();
+
+        if ($this->array === []) {
+            return;
         }
 
-        return $value;
+        if ($this->keyExists($offset)) {
+            unset($this->array[$offset]);
+
+            return;
+        }
+
+        /**
+         * https://github.com/vimeo/psalm/issues/2536
+         *
+         * @psalm-suppress PossiblyInvalidArgument
+         * @psalm-suppress InvalidScalarArgument
+         */
+        if (
+            $this->pathSeparator
+            &&
+            (string) $offset === $offset
+            &&
+            \strpos($offset, $this->pathSeparator) !== false
+        ) {
+            $this->unsetSegments($this->array, \explode($this->pathSeparator, $offset));
+
+            return;
+        }
+
+        unset($this->array[$offset]);
+    }
+
+    /**
+     * Unset a nested element. Everything that is no array and no "\ArrayAccess" stays as it is.
+     *
+     * @param mixed    $container
+     * @param string[] $segments  <p>The keys from the outside to the inside.</p>
+     *
+     * @phpstan-param non-empty-list<string> $segments
+     *
+     * @return void
+     */
+    private function unsetSegments(&$container, array $segments)
+    {
+        $segment = \array_shift($segments);
+
+        if ($container instanceof \ArrayAccess) {
+            $offset = $this->existingOffset($container, $segment);
+            if ($offset === null) {
+                return;
+            }
+
+            if ($segments === []) {
+                unset($container[$offset]);
+
+                return;
+            }
+
+            if ($container instanceof self) {
+                $container->generatorToArray();
+                if (\array_key_exists($offset, $container->array)) {
+                    $this->unsetSegments($container->array[$offset], $segments);
+
+                    return;
+                }
+            }
+
+            $value = $container[$offset];
+            $this->unsetSegments($value, $segments);
+            if (\is_array($value) && $value !== $container[$offset]) {
+                $container[$offset] = $value;
+            }
+
+            return;
+        }
+
+        if (!\is_array($container) || !\array_key_exists($segment, $container)) {
+            return;
+        }
+
+        if ($segments === []) {
+            unset($container[$segment]);
+
+            return;
+        }
+
+        $this->unsetSegments($container[$segment], $segments);
     }
 
     /**
@@ -8058,30 +8186,6 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     protected function internalRemove($key): bool
     {
-        $this->generatorToArray();
-
-        if (
-            $this->pathSeparator
-            &&
-            (string) $key === $key
-            &&
-            \strpos($key, $this->pathSeparator) !== false
-        ) {
-            $path = \explode($this->pathSeparator, (string) $key);
-            // crawl though the keys
-            while (\count($path, \COUNT_NORMAL) > 1) {
-                $key = \array_shift($path);
-
-                if (!$this->has($key)) {
-                    return false;
-                }
-
-                $this->array = &$this->array[$key];
-            }
-
-            $key = \array_shift($path);
-        }
-
         if ($key === null) {
             return false;
         }
@@ -8090,7 +8194,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             return false;
         }
 
-        unset($this->array[$key]);
+        $this->unsetOffset($key);
 
         return true;
     }
