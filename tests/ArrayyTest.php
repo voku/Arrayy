@@ -4761,7 +4761,7 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
 
             foreach (['024', '24.0', ' 24'] as $key) {
                 static::assertSame(['a', 'b'], $arrayy->getColumn('k', $key)->toArray());
-                static::assertSame($rows, $arrayy->getColumn($key)->toArray(true));
+                static::assertSame([], $arrayy->getColumn($key)->toArray());
             }
         }
 
@@ -4772,6 +4772,109 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
             $arrayy = new A([A::createFromGeneratorFunction($row)]);
             static::assertSame(['x'], $arrayy->getColumn($key)->toArray());
         }
+    }
+
+    public function testGetColumnSkipsRowsWithoutTheColumn(): void
+    {
+        $rows = [
+            ['id' => 1, 'name' => 'Lars'],
+            ['id' => 2],
+            [],
+            ['id' => 3, 'name' => null],
+            ['name' => 'Sven'],
+            5,
+            null,
+        ];
+        $names = ['Lars', null, 'Sven'];
+        $namesById = [1 => 'Lars', 3 => null, 4 => 'Sven'];
+
+        static::assertSame($names, \array_column($rows, 'name'));
+        static::assertSame($namesById, \array_column($rows, 'name', 'id'));
+
+        $toObject = static function ($row) {
+            return \is_array($row) ? (object) $row : $row;
+        };
+        $toArrayy = static function ($row) {
+            return \is_array($row) ? new A($row) : $row;
+        };
+        $generator = static function () use ($rows): \Generator {
+            yield from $rows;
+        };
+
+        foreach ([
+            new A($rows),
+            new A(\array_map($toObject, $rows)),
+            new A(\array_map($toArrayy, $rows)),
+            A::createFromGeneratorFunction($generator),
+        ] as $arrayy) {
+            static::assertSame($names, $arrayy->getColumn('name')->toArray());
+            static::assertSame($namesById, $arrayy->getColumn('name', 'id')->toArray());
+            static::assertSame([], $arrayy->getColumn('missing', 'id')->toArray());
+        }
+
+        static::assertSame($rows, (new A($rows))->getColumn(null)->toArray());
+        static::assertSame(
+            \array_column($rows, null, 'id'),
+            (new A($rows))->getColumn(null, 'id')->toArray()
+        );
+    }
+
+    public function testGetColumnReadsMagicProperties(): void
+    {
+        $magic = new class() {
+            /** @var array<string, int|string> */
+            private $data = ['id' => 7, 'name' => 'Lars'];
+
+            public function __isset(string $name): bool
+            {
+                return isset($this->data[$name]);
+            }
+
+            /** @return int|string */
+            public function __get(string $name)
+            {
+                return $this->data[$name];
+            }
+        };
+
+        $arrayy = new A([$magic]);
+
+        static::assertSame([7 => 'Lars'], $arrayy->getColumn('name', 'id')->toArray());
+        static::assertSame([], $arrayy->getColumn('missing', 'id')->toArray());
+        static::assertSame([$magic], $arrayy->getColumn(null, 'id')->toArray());
+    }
+
+    public function testGetColumnKeepsRowsWithoutAnIndexValueApart(): void
+    {
+        foreach (['0', 0, false, 0.0] as $id) {
+            $rows = [['id' => $id, 'name' => 'Lars'], ['name' => 'Sven'], ['id' => 'x', 'name' => 'Ute'], ['name' => 'Ida']];
+            $expected = [0 => 'Lars', 1 => 'Sven', 'x' => 'Ute', 2 => 'Ida'];
+
+            static::assertSame($expected, \array_column($rows, 'name', 'id'));
+            static::assertSame($expected, (new A($rows))->getColumn('name', 'id')->toArray());
+            static::assertSame(
+                \array_column($rows, null, 'id'),
+                (new A($rows))->getColumn(null, 'id')->toArray()
+            );
+        }
+    }
+
+    public function testGetColumnReadsObjectsOfInternalClasses(): void
+    {
+        $document = new \DOMDocument();
+        $document->loadXML('<r><a/><a/><b/></r>');
+        static::assertNotNull($document->documentElement);
+        $nodes = \iterator_to_array($document->documentElement->childNodes);
+
+        static::assertSame(['a', 'a', 'b'], (new A($nodes))->getColumn('nodeName')->toArray());
+        static::assertSame($nodes, (new A($nodes))->getColumn(null, 'nodeName')->toArray());
+        static::assertSame([$nodes[1], $nodes[2], null], (new A($nodes))->getColumn('nextSibling')->toArray());
+
+        // an object of a class that is not loaded
+        $row = \unserialize('O:7:"NoClass":2:{s:2:"id";i:7;s:4:"name";s:4:"Lars";}', ['allowed_classes' => false]);
+
+        static::assertSame(['Lars'], (new A([$row]))->getColumn('name')->toArray());
+        static::assertSame([7 => $row], (new A([$row]))->getColumn(null, 'id')->toArray());
     }
 
     public function testNumericKeysAreFoundInAGenerator(): void

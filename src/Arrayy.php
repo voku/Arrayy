@@ -3281,56 +3281,90 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 }
             };
         } else {
-            // "24" and 24 are the same key, as in "array_column()"
-            $isKey = static function ($key, $keyInner): bool {
-                return $key === $keyInner
-                       ||
-                       (\is_string($key) && \is_int($keyInner) && $key === (string) $keyInner)
-                       ||
-                       (\is_int($key) && \is_string($keyInner) && (string) $key === $keyInner);
-            };
+            $columnKeyString = \is_int($columnKey) ? (string) $columnKey : $columnKey;
+            $indexKeyString = \is_int($indexKey) ? (string) $indexKey : $indexKey;
 
-            $generator = function () use ($columnKey, $indexKey, $isKey) {
+            $generator = function () use ($columnKey, $indexKey, $columnKeyString, $indexKeyString) {
                 foreach ($this->getGenerator() as $value) {
-                    // reset
                     $newKey = null;
-                    $newValue = null;
-                    $newValueFound = false;
+                    $newValue = $value;
+                    $newValueFound = $columnKeyString === null;
 
-                    if ($indexKey !== null) {
-                        foreach ($value as $keyInner => $valueInner) {
-                            if ($isKey($indexKey, $keyInner)) {
+                    if (\is_array($value)) {
+                        if ($indexKey !== null) {
+                            $newKey = $value[$indexKey] ?? null;
+                        }
+
+                        if ($columnKey !== null && \array_key_exists($columnKey, $value)) {
+                            $newValue = $value[$columnKey];
+                            $newValueFound = true;
+                        }
+                    } elseif (
+                        $value instanceof \Traversable
+                        ||
+                        $value instanceof \__PHP_Incomplete_Class
+                        ||
+                        ($columnKeyString === null && \is_object($value))
+                    ) {
+                        foreach ($value instanceof \Traversable ? $value : \get_object_vars($value) as $keyInner => $valueInner) {
+                            // "24" and 24 are the same key, as in an array
+                            if (\is_int($keyInner)) {
+                                $keyInner = (string) $keyInner;
+                            }
+
+                            if ($indexKeyString !== null && $indexKeyString === $keyInner) {
                                 $newKey = $valueInner;
                             }
 
-                            if ($isKey($columnKey, $keyInner)) {
+                            if ($columnKeyString !== null && $columnKeyString === $keyInner) {
                                 $newValue = $valueInner;
                                 $newValueFound = true;
                             }
                         }
-                    } else {
-                        foreach ($value as $keyInner => $valueInner) {
-                            if ($isKey($columnKey, $keyInner)) {
-                                $newValue = $valueInner;
-                                $newValueFound = true;
-                            }
+                    } elseif (\is_object($value)) {
+                        // "isset()" also finds properties that only exist via "__isset()" and "__get()"
+                        if (\is_string($indexKeyString) && isset($value->{$indexKeyString})) {
+                            $newKey = $value->{$indexKeyString};
+                        }
+
+                        if (isset($value->{$columnKeyString})) {
+                            $newValue = $value->{$columnKeyString};
+                            $newValueFound = true;
+                        } elseif (\array_column([$value], $columnKeyString) !== []) {
+                            // the property exists, but its value is null
+                            $newValue = null;
+                            $newValueFound = true;
                         }
                     }
 
                     if ($newValueFound === false) {
-                        if ($newKey !== null) {
-                            yield $newKey => $value;
-                        } else {
-                            yield $value;
-                        }
-                    } else {
-                        /** @noinspection NestedPositiveIfStatementsInspection */
-                        if ($newKey !== null) {
-                            yield $newKey => $newValue;
-                        } else {
-                            yield $newValue;
-                        }
+                        continue;
                     }
+
+                    if ($newKey === null) {
+                        yield $newValue;
+
+                        continue;
+                    }
+
+                    // use the key as an array does, so that a later row without an index value gets a new one
+                    if (
+                        !\is_int($newKey)
+                        &&
+                        (
+                            \is_bool($newKey)
+                            ||
+                            \is_float($newKey)
+                            ||
+                            \is_resource($newKey)
+                            ||
+                            (\is_string($newKey) && (string) (int) $newKey === $newKey)
+                        )
+                    ) {
+                        $newKey = (int) $newKey;
+                    }
+
+                    yield $newKey => $newValue;
                 }
             };
         }
