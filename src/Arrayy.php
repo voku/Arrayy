@@ -539,7 +539,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a(['foo', 'bar'])->getIterator(); // ArrayyIterator['foo', 'bar']
      * </code>
      *
-     * @return \Iterator<mixed, mixed>
+     * @return \Iterator<TKey, T|self<array-key,mixed,array<array-key,mixed>>>
      *                          <p>An iterator for the values in the array.</p>
      * @phpstan-return \Iterator<TKey, T>
      */
@@ -2720,9 +2720,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a(['foo', 'bar', 'lall'])->find($closure); // 'foo'
      * </code>
      *
-     * @param \Closure $closure
+     * @param \Closure(T,TKey):bool $closure
      *
-     * @return false|mixed
+     * @return false|T
      *                     <p>Return false if we did not find the value.</p>
      *
      * @phpstan-param \Closure(T,TKey):bool $closure
@@ -2750,9 +2750,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a(['foo', 'bar', 'lall'])->findKey($closure); // 0
      * </code>
      *
-     * @param \Closure $closure
+     * @param \Closure(T,TKey):bool $closure
      *
-     * @return false|int|string
+     * @return false|TKey
      *                          <p>Return false if we did not find the key.</p>
      *
      * @phpstan-param \Closure(T,TKey):bool $closure
@@ -2796,6 +2796,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         return $this->filterBy($property, $value, $comparisonOp);
     }
 
+    // An array element is returned as an Arrayy object. The condition for PHPStan asks for the type of the collection
+    // instead of T: "T is array" would be an error in every subclass that sets T and overrides the method without its
+    // own return tag. "static is" would be the same error in final classes. Psalm cannot read such a condition, so it
+    // has its own tag.
     /**
      * Get the first value from the current array.
      *
@@ -2803,10 +2807,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->first(); // 'foo'
      * </code>
      *
-     * @return mixed|null
+     * @return null|T|self<array-key,mixed,array<array-key,mixed>>
      *                    <p>Return null if there wasn't a element.</p>
      *
-     * @phpstan-return T|null
+     * @psalm-return T|null
+     * @phpstan-return ($this is self<*,covariant object|scalar|null,*> ? T : ($this is self<*,covariant array<array-key,mixed>,*> ? self<key-of<T&array<array-key,mixed>>&array-key,value-of<T&array<array-key,mixed>>,T&array<array-key,mixed>> : T))|null
      * @psalm-mutation-free
      */
     public function first()
@@ -2822,7 +2827,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the first key from the current array.
      *
-     * @return mixed|null
+     * @return null|TKey
      *                    <p>Return null if there wasn't a element.</p>
      *
      * @phpstan-return TKey|null
@@ -3140,7 +3145,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * alias: for "Arrayy->toArray()"
      *
-     * @return array
+     * @return array<TKey,T>
      *
      * @see          Arrayy::getArray()
      *
@@ -3167,7 +3172,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *                                       so maybe you will ignore the keys.
      *                                       </p>
      *
-     * @return array
+     * @return array<array-key,T>|array<TKey,T>
      *
      * @phpstan-return array<array-key,T>|array<TKey,T>
      * @psalm-mutation-free
@@ -3240,7 +3245,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *                                       Convert all Child-"Arrayy" objects also to arrays.
      *                                       </p>
      *
-     * @return array
+     * @return list<T>
      *
      * @phpstan-return list<T>
      * @psalm-mutation-free
@@ -3403,7 +3408,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the current array from the "Arrayy"-object as generator.
      *
-     * @return \Generator
+     * @return \Generator<mixed,T>|\Generator<TKey,T>
      *
      * @phpstan-return \Generator<mixed,T>|\Generator<TKey,T>
      * @psalm-mutation-free
@@ -3422,7 +3427,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the current array from the "Arrayy"-object as generator.
      *
-     * @return \Generator
+     * @return \Generator<TKey,T|self<array-key,mixed,array<array-key,mixed>>>
      *
      * @phpstan-return \Generator<mixed,T>|\Generator<TKey,T>
      * @psalm-mutation-free
@@ -3476,10 +3481,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * alias: for "Arrayy->randomKey()"
      *
-     * @return mixed|null
+     * @return null|TKey
      *                    <p>Get a key/index or null if there wasn't a key/index.</p>
      *
-     * @phpstan-return null|TKey
+     * @phpstan-return TKey|null
      *
      * @see Arrayy::randomKey()
      */
@@ -3508,10 +3513,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * alias: for "Arrayy->randomValue()"
      *
-     * @return mixed|null
+     * @return null|T|self<array-key,mixed,array<array-key,mixed>>
      *                    <p>Get a random value or null if there wasn't a value.</p>
      *
-     * @phpstan-return null|T
+     * @psalm-return T|null
+     * @phpstan-return ($this is self<*,covariant object|scalar|null,*> ? T : ($this is self<*,covariant array<array-key,mixed>,*> ? self<key-of<T&array<array-key,mixed>>&array-key,value-of<T&array<array-key,mixed>>,T&array<array-key,mixed>> : T))|null
      *
      * @see Arrayy::randomValue()
      */
@@ -3560,7 +3566,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Gets all values via Generator.
      *
-     * @return \Generator
+     * @return \Generator<TKey,T>
      *                    <p>The values of all elements in this array, in the order they
      *                    appear in the array as Generator.</p>
      *
@@ -3747,10 +3753,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * @param mixed $value
      *                     <p>The value to search for.</p>
      *
-     * @return false|int|string
+     * @return TKey|false
      *
      * @phpstan-param T $value
-     * @phpstan-return false|TKey
+     * @phpstan-return TKey|false
      *
      * @see Arrayy::searchIndex()
      */
@@ -4261,10 +4267,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->last(); // 'lall'
      * </code>
      *
-     * @return mixed|null
+     * @return null|T|self<array-key,mixed,array<array-key,mixed>>
      *                    <p>Return null if there wasn't a element.</p>
      *
-     * @phpstan-return T|null
+     * @psalm-return T|null
+     * @phpstan-return ($this is self<*,covariant object|scalar|null,*> ? T : ($this is self<*,covariant array<array-key,mixed>,*> ? self<key-of<T&array<array-key,mixed>>&array-key,value-of<T&array<array-key,mixed>>,T&array<array-key,mixed>> : T))|null
      * @psalm-mutation-free
      */
     public function last()
@@ -4283,10 +4290,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the last key from the current array.
      *
-     * @return mixed|null
+     * @return null|TKey
      *                    <p>Return null if there wasn't a element.</p>
      *
-     * @phpstan-return null|TKey
+     * @phpstan-return TKey|null
      * @psalm-mutation-free
      */
     public function lastKey()
@@ -5030,7 +5037,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Pop a specified value off the end of the current array.
      *
-     * @return mixed|null
+     * @return null|T
      *                    <p>(Mutable) The popped element from the current array or null if the array is e.g. empty.</p>
      *
      * @phpstan-return T|null
@@ -5322,10 +5329,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *
      * @throws \RangeException If array is empty
      *
-     * @return mixed|null
+     * @return null|TKey
      *                    <p>Get a key/index or null if there wasn't a key/index.</p>
      *
-     * @phpstan-return null|TKey
+     * @phpstan-return TKey|null
      */
     public function randomKey()
     {
@@ -5428,10 +5435,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a([1 => 'one', 2 => 'two'])->randomValue(); // e.g. 'one'
      * </code>
      *
-     * @return mixed
+     * @return null|T|self<array-key,mixed,array<array-key,mixed>>
      *               <p>Get a random value or null if there wasn't a value.</p>
      *
-     * @phpstan-return T|null
+     * @psalm-return T|null
+     * @phpstan-return ($this is self<*,covariant object|scalar|null,*> ? T : ($this is self<*,covariant array<array-key,mixed>,*> ? self<key-of<T&array<array-key,mixed>>&array-key,value-of<T&array<array-key,mixed>>,T&array<array-key,mixed>> : T))|null
      */
     public function randomValue()
     {
@@ -5602,12 +5610,12 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a([1, 2, 3, 4])->reject($closure); // Arrayy[1 => 2, 3 => 4]
      * </code>
      *
-     * @param \Closure $closure
+     * @param \Closure(T,TKey):bool $closure
      *
      * @return static
      *                <p>(Immutable)</p>
      *
-     * @phpstan-param \Closure(T,TKey):bool  $closure
+     * @phpstan-param \Closure(T,TKey):bool $closure
      * @phpstan-return static
      * @psalm-mutation-free
      */
@@ -6142,11 +6150,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *
      * @param mixed $value
      *
-     * @return false|int|string
+     * @return false|TKey
      *                          <p>Will return <b>FALSE</b> if the value can't be found.</p>
      *
      * @phpstan-param T $value
-     * @phpstan-return false|TKey
+     * @phpstan-return TKey|false
      *
      * @psalm-mutation-free
      */
@@ -6272,7 +6280,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Shifts a specified value off the beginning of array.
      *
-     * @return mixed|null
+     * @return null|T
      *                    <p>(Mutable) A shifted element from the current array.</p>
      *
      * @phpstan-return T|null
@@ -6937,7 +6945,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *                                       so maybe you will ignore the keys.
      *                                       </p>
      *
-     * @return array
+     * @return array<TKey,T>|list<T>
      *
      * @phpstan-return ($preserveKeys is true ? array<TKey,T> : T[])
      * @psalm-mutation-free
@@ -6979,7 +6987,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      *                                       Convert all Child-"Arrayy" objects also to arrays.
      *                                       </p>
      *
-     * @return array
+     * @return list<T>
      *
      * @phpstan-return list<T>
      * @psalm-mutation-free
@@ -7195,7 +7203,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Tests whether the given closure return something valid for all elements of this array.
      *
-     * @param \Closure $closure the predicate
+     * @param \Closure(T,TKey):bool $closure the predicate
      *
      * @return bool
      *              <p>TRUE, if the predicate yields TRUE for all elements, FALSE otherwise.</p>

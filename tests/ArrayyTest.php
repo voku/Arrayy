@@ -5381,6 +5381,20 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertArrayHasKey($result[1], $array);
     }
 
+    public function testAccessorsWrapAnArrayElement(): void
+    {
+        foreach (['first', 'last', 'randomValue', 'getRandomValue'] as $method) {
+            $row = A::create([['id' => 1]])->{$method}();
+            static::assertInstanceOf(A::class, $row, $method);
+            static::assertSame(['id' => 1], $row->toArray(), $method);
+        }
+
+        foreach (['pop', 'shift'] as $method) {
+            static::assertSame(['id' => 1], A::create([['id' => 1]])->{$method}(), $method);
+        }
+        static::assertSame(['id' => 1], A::create([['id' => 1]])->find(static fn (array $row): bool => true));
+    }
+
     public function testRandomValue(): void
     {
         $array = [1 => 'one', 2 => 'two'];

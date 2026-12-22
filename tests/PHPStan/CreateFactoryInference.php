@@ -97,3 +97,17 @@ function createResultSatisfiesLegacyConsumer(array $strings): void
 {
     consumeLegacyArrayy(create($strings));
 }
+
+/**
+ * Iterable input of a generic caller is accepted without an error.
+ *
+ * @param iterable<string, int> $iterable
+ * @param T                     $data
+ *
+ * @template T of array<string, int>|\Traversable<string, int>|null
+ */
+function createAcceptsIterableInput(iterable $iterable, $data): void
+{
+    create($iterable);
+    create($data);
+}
