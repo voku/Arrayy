@@ -2431,20 +2431,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function end()
     {
-        if ($this->generator) {
-            $count = $this->count();
-            if ($count === 0) {
-                return false;
-            }
-
-            $counter = 0;
-            /** @noinspection PhpUnusedLocalVariableInspection */
-            foreach ($this->getIterator() as $item) {
-                if (++$counter === $count - 1) {
-                    break;
-                }
-            }
-        }
+        $this->generatorToArray();
 
         return \end($this->array);
     }
@@ -5086,7 +5073,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Prepend a (key) + value to the current array.
+     * Prepend a (key) + value to the current array. Without a key, integer keys are counted again
+     * from the element on that already has key 0. An element with the given key is replaced.
      *
      * EXAMPLE: <code>
      * a(['fòô' => 'bàř'])->prependImmutable('foo')->getArray(); // [0 => 'foo', 'fòô' => 'bàř']
@@ -5110,14 +5098,31 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 $this->checkType($key, $value);
             }
 
-            if ($key !== null) {
-                yield $key => $value;
-            } else {
-                yield $value;
-            }
+            // PHP uses the key as array key, for example '1' as 1.
+            $keyNew = $key === null ? 0 : \array_key_first([$key => $value]);
 
+            yield $keyNew => $value;
+
+            $renumber = false;
             foreach ($this->getGenerator() as $keyOld => $itemOld) {
-                yield $keyOld => $itemOld;
+                if (\is_string($keyOld)) {
+                    $keyOld = \array_key_first([$keyOld => $itemOld]);
+                }
+
+                if ($keyOld === $keyNew) {
+                    if ($key !== null) {
+                        // The new value replaces the old one, as in prepend().
+                        continue;
+                    }
+
+                    $renumber = true;
+                }
+
+                if ($renumber && \is_int($keyOld)) {
+                    yield $itemOld;
+                } else {
+                    yield $keyOld => $itemOld;
+                }
             }
         };
 

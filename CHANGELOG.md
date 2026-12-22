@@ -6,6 +6,11 @@
   - After a loop, methods such as `pop()`, `find()`, `toList()` and `map()` see nested arrays as arrays again. They got `Arrayy` objects.
   - Nested loops over the same object visit every combination. A loop that reads or changes the object, for example with `count()`, `find()` or `pop()`, visits every element. Before, such a loop could end early or never end.
   - `current()`, `key()` and `next()` have their own position, which a loop does not move, as for data passed as an array. In or after a loop they no longer continue at its position.
+- `prependImmutable()` no longer loses the new value when its key is already taken:
+  - `a([3, 1])->prependImmutable(9)` gives `[9, 3, 1]`. It gave `[3, 1]`. Integer keys are counted again only from the element on that already has key `0`, so other results stay the same.
+  - With a key, the new value replaces the old one, as with `prepend()`.
+- Looping over a row works when the row comes from a loop over data from a generator, for example after `filter()`. It threw a `TypeError`.
+- `end()` returns the last element of such data. It returned `false`.
 
 ### 7.11.1 (2026-12-22)
 

@@ -3119,7 +3119,8 @@ a(['fòô' => 'bàř'])->prepend('foo'); // Arrayy[0 => 'foo', 'fòô' => 'bàř
 
 ## prependImmutable(mixed $value, mixed $key): $this
 <a href="#voku-php-readme-class-methods">↑</a>
-Prepend a (key) + value to the current array.
+Prepend a (key) + value to the current array. Without a key, integer keys are counted again
+from the element on that already has key 0. An element with the given key is replaced.
 
 EXAMPLE: <code>
 a(['fòô' => 'bàř'])->prependImmutable('foo')->getArray(); // [0 => 'foo', 'fòô' => 'bàř']
