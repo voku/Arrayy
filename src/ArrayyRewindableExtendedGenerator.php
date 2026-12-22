@@ -42,7 +42,7 @@ class ArrayyRewindableExtendedGenerator extends ArrayyRewindableGenerator
 
         if (\is_array($value)) {
             $class = $this->class;
-            $value = $class::create($value, static::class, false);
+            $value = $class::create($value, ArrayyIterator::class, false);
         }
 
         return $value;

@@ -1922,6 +1922,56 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * @return array<string, array{0: array<int|string, int>, 1: int|string|null, 2: array<int|string, int>}>
+     */
+    public function prependImmutableKeyProvider(): array
+    {
+        return [
+            'empty' => [[], null, [9]],
+            'list' => [[3, 1, 2], null, [9, 3, 1, 2]],
+            'no key 0' => [[5 => 1, 7 => 2], null, [0 => 9, 5 => 1, 7 => 2]],
+            'key 0 after a string key' => [['a' => 1, 0 => 2, 'b' => 3, 1 => 4], null, [0 => 9, 'a' => 1, 1 => 2, 'b' => 3, 2 => 4]],
+            'key 0 after a higher key' => [[5 => 1, 0 => 2, 6 => 3], null, [0 => 9, 5 => 1, 6 => 2, 7 => 3]],
+            'new string key' => [['a' => 1, 'b' => 2], 'c', ['c' => 9, 'a' => 1, 'b' => 2]],
+            'used string key' => [['a' => 1, 'b' => 2], 'b', ['b' => 9, 'a' => 1]],
+            'used integer key' => [[3, 1, 2], 1, [1 => 9, 0 => 3, 2 => 2]],
+            'used integer key as string' => [[3, 1, 2], '1', [1 => 9, 0 => 3, 2 => 2]],
+        ];
+    }
+
+    /**
+     * @dataProvider prependImmutableKeyProvider
+     *
+     * @param array<int|string, int> $array
+     * @param int|string|null        $key
+     * @param array<int|string, int> $expected
+     */
+    public function testPrependImmutableKeepsEveryValue(array $array, $key, array $expected): void
+    {
+        $lazy = A::createFromGeneratorFunction(static function () use ($array): \Generator {
+            foreach ($array as $arrayKey => $value) {
+                yield (string) $arrayKey => $value;
+            }
+        });
+
+        foreach ([A::create($array), $lazy] as $arrayy) {
+            $result = $arrayy->prependImmutable(9, $key);
+
+            $keys = [];
+            $values = [];
+            foreach ($result as $resultKey => $value) {
+                $keys[] = $resultKey;
+                $values[] = $value;
+            }
+
+            static::assertSame($expected, $result->toArray());
+            static::assertSame(\array_keys($expected), $keys);
+            static::assertSame(\array_values($expected), $values);
+            static::assertSame($array, $arrayy->toArray());
+        }
+    }
+
+    /**
      * @dataProvider appendProvider()
      *
      * @param array $array
@@ -5523,6 +5573,41 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
             }
         }
         static::assertSame(['a-a', 'a-c', 'c-a', 'c-c'], $pairs);
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testRowsOfALoopCanBeLoopedOver(\Closure $create): void
+    {
+        $seen = [];
+        foreach ($create([['id' => 1, 'tags' => ['a']], ['id' => 2, 'tags' => ['b']]]) as $row) {
+            foreach ($row as $key => $value) {
+                $seen[] = [$key, $value instanceof A ? $value->toArray() : $value];
+            }
+        }
+
+        static::assertSame([['id', 1], ['tags', ['a']], ['id', 2], ['tags', ['b']]], $seen);
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testEndMovesToTheLastElement(\Closure $create): void
+    {
+        $arrayy = $create(['a' => 1, 'b' => 2, 'c' => 3]);
+        static::assertSame(3, $arrayy->end());
+        static::assertSame(3, $arrayy->current());
+        static::assertSame('c', $arrayy->key());
+        static::assertFalse($arrayy->next());
+        static::assertSame(['a' => 1, 'b' => 2, 'c' => 3], $arrayy->toArray());
+
+        static::assertSame(['id' => 2], $create([['id' => 1], ['id' => 2]])->end());
+
+        $empty = $create([]);
+        static::assertFalse($empty->end());
+        static::assertFalse($empty->current());
+        static::assertNull($empty->key());
     }
 
     /**
