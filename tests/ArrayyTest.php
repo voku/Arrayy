@@ -5395,6 +5395,171 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame(['id' => 1], A::create([['id' => 1]])->find(static fn (array $row): bool => true));
     }
 
+    /**
+     * @return array<string, array{0: \Closure(array<int, mixed>): A<int, mixed, array<int, mixed>>}>
+     */
+    public function lazyArrayyProvider(): array
+    {
+        return [
+            'filter' => [static fn (array $data): A => A::create($data)->filter(static fn ($value): bool => true)],
+            'generator function' => [static fn (array $data): A => A::createFromGeneratorFunction(static function () use ($data): \Generator {
+                yield from $data;
+            })],
+            'filter after filter' => [static fn (array $data): A => A::create($data)
+                ->filter(static fn ($value): bool => true)
+                ->filter(static fn ($value): bool => true)],
+            'map after filter' => [static fn (array $data): A => A::create($data)
+                ->filter(static fn ($value): bool => true)
+                ->map(static fn ($value) => $value)],
+            'filter after generator function' => [static fn (array $data): A => A::createFromGeneratorFunction(static function () use ($data): \Generator {
+                yield from $data;
+            })->filter(static fn ($value): bool => true)],
+            'array' => [static fn (array $data): A => A::create($data)],
+        ];
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testIterationDoesNotChangeLaterReads(\Closure $create): void
+    {
+        $rows = [['id' => 1], ['id' => 2]];
+        $iterations = [
+            'complete loop' => static function (A $arrayy): void {
+                foreach ($arrayy as $row) {
+                    static::assertInstanceOf(A::class, $row);
+                }
+            },
+            'early break' => static function (A $arrayy): void {
+                foreach ($arrayy as $row) {
+                    break;
+                }
+            },
+            'getIterator()' => static function (A $arrayy): void {
+                $arrayy->getIterator();
+            },
+        ];
+        $reads = [
+            'pop' => [static fn (A $arrayy) => $arrayy->pop(), ['id' => 2]],
+            'shift' => [static fn (A $arrayy) => $arrayy->shift(), ['id' => 1]],
+            'find' => [static fn (A $arrayy) => $arrayy->find(static fn ($row): bool => true), ['id' => 1]],
+            'toList' => [static fn (A $arrayy) => $arrayy->toList(), $rows],
+            'toArray' => [static fn (A $arrayy) => $arrayy->toArray(), $rows],
+            'getAll' => [static fn (A $arrayy) => $arrayy->getAll(), $rows],
+            'map' => [static fn (A $arrayy) => $arrayy->map(static fn ($row) => \is_array($row))->toArray(), [true, true]],
+            'filter' => [static fn (A $arrayy) => $arrayy->filter(static fn ($row): bool => \is_array($row))->toArray(), $rows],
+            'getGenerator' => [static fn (A $arrayy) => \iterator_to_array($arrayy->getGenerator()), $rows],
+        ];
+
+        foreach ($iterations as $iterationName => $iterate) {
+            foreach ($reads as $readName => [$read, $expected]) {
+                $arrayy = $create($rows);
+                $iterate($arrayy);
+                static::assertSame($expected, $read($arrayy), $readName . ' after ' . $iterationName);
+            }
+        }
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testLoopsOverTheSameObjectAreIndependent(\Closure $create): void
+    {
+        $arrayy = $create([1, 2, 3]);
+        $pairs = [];
+        foreach ($arrayy as $outer) {
+            foreach ($arrayy as $inner) {
+                $pairs[] = $outer . '-' . $inner;
+            }
+        }
+        static::assertSame(['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3'], $pairs);
+
+        $arrayy = $create([1, 2, 3]);
+        $seen = [];
+        foreach ($arrayy as $value) {
+            $seen[] = $value;
+            if ($value === 1) {
+                static::assertSame(3, $arrayy->pop());
+            }
+        }
+        static::assertSame([1, 2, 3], $seen);
+        static::assertSame([1, 2], $arrayy->toArray());
+
+        $reads = [
+            'count' => static fn (A $arrayy) => $arrayy->count(),
+            'toArray' => static fn (A $arrayy) => $arrayy->toArray(),
+            'contains' => static fn (A $arrayy) => $arrayy->contains(2),
+            'find' => static fn (A $arrayy) => $arrayy->find(static fn ($value): bool => $value === 2),
+            'inner break' => static function (A $arrayy): void {
+                foreach ($arrayy as $value) {
+                    break;
+                }
+            },
+        ];
+        foreach ($reads as $name => $read) {
+            $arrayy = $create([1, 2, 3]);
+            $seen = [];
+            foreach ($arrayy as $value) {
+                $seen[] = $value;
+                $read($arrayy);
+                if (\count($seen) > 3) {
+                    break;
+                }
+            }
+            static::assertSame([1, 2, 3], $seen, $name . ' in a loop');
+        }
+    }
+
+    public function testLoopsOverSearchedKeysOfALazyObjectAreIndependent(): void
+    {
+        $keys = A::create(['a' => 1, 'b' => 2, 'c' => 1])
+            ->filter(static fn ($value): bool => true)
+            ->keys(false, [1]);
+
+        $pairs = [];
+        foreach ($keys as $outer) {
+            foreach ($keys as $inner) {
+                $pairs[] = $outer . '-' . $inner;
+            }
+        }
+        static::assertSame(['a-a', 'a-c', 'c-a', 'c-c'], $pairs);
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testAnEarlyBreakDoesNotMoveThePositionOfTheObject(\Closure $create): void
+    {
+        foreach ([false, true] as $readBefore) {
+            $arrayy = $create([1, 2, 3]);
+            if ($readBefore) {
+                static::assertSame(1, $arrayy->current());
+            }
+
+            foreach ($arrayy as $value) {
+                if ($value === 2) {
+                    break;
+                }
+            }
+
+            static::assertSame(1, $arrayy->current());
+            static::assertSame(0, $arrayy->key());
+            static::assertSame(2, $arrayy->next());
+        }
+    }
+
+    public function testIterationWrapsRowsInTheSubclass(): void
+    {
+        $response = new GetAccountsResponse([['id' => 1]], \Arrayy\ArrayyIterator::class, false);
+        $rows = $response->filter(static fn ($row): bool => true);
+
+        foreach ([1, 2] as $loop) {
+            foreach ($rows as $row) {
+                static::assertInstanceOf(GetAccountsResponse::class, $row, 'loop ' . $loop);
+            }
+        }
+    }
+
     public function testRandomValue(): void
     {
         $array = [1 => 'one', 2 => 'two'];
