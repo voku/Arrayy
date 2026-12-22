@@ -83,7 +83,14 @@ jobs:
                 }
             }
 
-            $expected = ["consumeLegacyGeneric", "consumeShapeGeneric"];
+            // Text that only this message contains => identifier.
+            $expected = [
+                "consumeLegacyGeneric" => "argument.type",
+                "consumeShapeGeneric" => "argument.type",
+                "parameter \$wrongKeyType " => "generics.notSubtype",
+                "parameter \$wrongValueType " => "generics.notSubtype",
+                "parameter \$missingKey " => "generics.notSubtype",
+            ];
             if (($result["totals"]["errors"] ?? -1) !== 0
                 || ($result["totals"]["file_errors"] ?? -1) !== count($expected)
                 || count($messages) !== count($expected)) {
@@ -92,20 +99,20 @@ jobs:
                 exit(1);
             }
 
-            foreach ($expected as $functionName) {
+            foreach ($expected as $text => $identifier) {
                 $matches = array_filter(
                     $messages,
                     static fn (array $message): bool =>
-                        ($message["identifier"] ?? null) === "argument.type"
-                        && str_contains($message["message"] ?? "", $functionName)
+                        ($message["identifier"] ?? null) === $identifier
+                        && str_contains($message["message"] ?? "", $text)
                 );
                 if (count($matches) !== 1) {
-                    fwrite(STDERR, "Missing exact argument.type for " . $functionName . PHP_EOL);
+                    fwrite(STDERR, "Missing exact " . $identifier . " for " . $text . PHP_EOL);
                     fwrite(STDERR, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
                     exit(1);
                 }
             }
-            fwrite(STDOUT, "PHPStan rejected both invalid generic consumers with argument.type" . PHP_EOL);
+            fwrite(STDOUT, "PHPStan rejected all invalid generic usages for the expected reasons" . PHP_EOL);
           '
 
       - name: Verify generated README

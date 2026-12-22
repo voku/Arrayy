@@ -32,7 +32,7 @@ use Arrayy\TypeCheck\TypeCheckPhpDoc;
  *
  * @template TKey of array-key
  * @template T
- * @template TData of array<array-key, mixed> = array<TKey, T>
+ * @template TData of array<TKey, T> = array<TKey, T>
  * @extends \ArrayObject<TKey,T>
  * @implements \IteratorAggregate<TKey,T>
  * @implements \ArrayAccess<TKey,T>
@@ -5349,7 +5349,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result[0] = null;
         }
 
-        return $result[0];
+        // The return type of randomKeys() says that the elements are values, but they are keys.
+        /** @phpstan-var TKey|null $first */
+        $first = $result[0];
+
+        return $first;
     }
 
     /**
@@ -5456,7 +5460,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result[0] = null;
         }
 
-        return $result[0];
+        // PHPStan does not know which of the types that offsetGet() returns applies to T here.
+        /** @phpstan-var T|null $first */
+        $first = $result[0];
+
+        return $first;
     }
 
     /**
