@@ -58,3 +58,37 @@ function assertNestedArrayyOffset(Arrayy $arrayy): void
         \PHPStan\Testing\assertType('int|null', $nested['id']);
     }
 }
+
+/**
+ * A subclass can pass its own template on with two type arguments.
+ *
+ * @template TObject of object
+ * @extends Arrayy<array-key, TObject>
+ */
+class LegacyObjectArrayy extends Arrayy
+{
+}
+
+/**
+ * Subclasses with two type arguments keep the type of their elements.
+ *
+ * @param LegacyObjectArrayy<\DateTimeImmutable> $dates
+ */
+function assertLegacySubclasses(LegacyTwoParameterArrayy $strings, LegacyObjectArrayy $dates): void
+{
+    \PHPStan\Testing\assertType('string|null', $strings[0]);
+    \PHPStan\Testing\assertType('DateTimeImmutable|null', $dates['now']);
+
+    assertLegacyTwoArgumentArrayy($strings);
+}
+
+/**
+ * A third type argument that matches the first two is accepted.
+ *
+ * @param Arrayy<'id'|'name', int|string, array{id: int, name: string}> $user
+ */
+function assertMatchingArguments(Arrayy $user): void
+{
+    \PHPStan\Testing\assertType('int|null', $user['id']);
+    \PHPStan\Testing\assertType('string|null', $user['name']);
+}

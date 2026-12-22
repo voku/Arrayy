@@ -7,8 +7,9 @@ namespace Arrayy\tests\PHPStan;
 use Arrayy\Arrayy;
 
 /**
- * Negative fixture. This file must fail PHPStan with two argument.type
- * diagnostics; unlike the positive fixtures, it is analysed separately.
+ * Negative fixture. This file must fail PHPStan with two argument.type and
+ * three generics.notSubtype diagnostics; unlike the positive fixtures, it is
+ * analysed separately.
  *
  * @param Arrayy<int, string> $legacy
  */
@@ -33,3 +34,14 @@ $legacyResult = consumeLegacyGeneric(new Arrayy([1 => 42]));
 // The third generic must preserve an int-valued "id" shape offset.
 $shapeResult = consumeShapeGeneric(new Arrayy(['id' => 'wrong', 'name' => 'ok']));
 \PHPStan\Testing\assertType('int|null', $shapeResult);
+
+/**
+ * The third type argument must match the first two.
+ *
+ * @param Arrayy<int, int|string, array{id: int, name: string}>         $wrongKeyType
+ * @param Arrayy<'id'|'name', string, array{id: int, name: string}>     $wrongValueType
+ * @param Arrayy<'id', int|string, array{id: int, name: string}>        $missingKey
+ */
+function consumeContradictoryGenerics(Arrayy $wrongKeyType, Arrayy $wrongValueType, Arrayy $missingKey): void
+{
+}

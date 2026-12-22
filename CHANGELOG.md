@@ -1,5 +1,12 @@
 # Changelog
 
+### 7.12.0 (unreleased)
+
+#### Compatibility
+
+- PHPStan reports contradictory type arguments, for example `Arrayy<int, string, array{id: int, name: string}>`: the keys and values of the third argument must match the first two (issue #192). There is no runtime change.
+- **This needs PHPStan 2.4 or newer.** Older versions wrongly report the short form `Arrayy<int, string>` with `generics.notSubtype`, because they do not use the first two arguments for the omitted third one. Update PHPStan, or ignore this identifier until then.
+
 ### 7.11.2 (2026-12-22)
 
 These fixes are mostly about lazy data: an `Arrayy` whose data comes from a generator, for example after `filter()` or `map()`.
