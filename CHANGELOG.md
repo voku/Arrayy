@@ -1,11 +1,23 @@
 # Changelog
 
-### 7.11.1 (unreleased)
+### 7.11.1 (2026-12-22)
 
-- PHPStan knows that `$a->first()`, `last()`, `randomValue()` and `getRandomValue()` return an `Arrayy` object for an array element, as at runtime and as it already does for `$a[0]`. So `$rows->first()['name']` can be null in PHPStan, like `$rows[0]['name']`. New errors are possible in a generic function whose element type is not limited: one that returns such a result as the plain element type, which is wrong for array elements, or one that takes a callback that calls such a method. Inside a subclass, `$this->first()` still has the plain element type.
+#### Compatibility
+
+- PHPStan knows that `$a->first()`, `last()`, `randomValue()` and `getRandomValue()` return an `Arrayy` object for an array element, as at runtime and as it already does for `$a[0]`. There is no runtime change, but new PHPStan errors are possible (PR #204):
+  - `$rows->first()['name']` can be null, like `$rows[0]['name']`.
+  - Code that expects the plain array gets an error, because it receives an `Arrayy` object. The same applies to a generic function or class whose element type can be an array, and to a callback that returns such a result through a generic function.
+  - A subclass with array elements that overrides one of these methods to return a plain array needs its own `@return array{...}|null`. Without it, callers see an `Arrayy` object.
+- Inside a subclass, `$this->first()` still has the plain element type.
+
+#### Improved
+
 - The Intelephense language server shows the key and value types of an array passed to `Arrayy\create()`, as PHPStan already does. For other input it shows the same types as before (issue #194).
-- The normal PHPDoc of methods such as `first()`, `pop()`, `find()`, `firstKey()`, `toList()` and `getAll()` names the key and value types. Editors that do not read the PHPStan tags showed `mixed` or `array` (PR #193).
-- CI checks that the generated README is current.
+- The normal PHPDoc of methods such as `first()`, `pop()`, `find()`, `firstKey()`, `toList()` and `getAll()` names the key and value types. Editors that do not read the PHPStan tags showed `mixed` or `array` (PR #204).
+
+#### Tests and tooling
+
+- CI checks that the generated README is current, and that PHPStan infers the types of these methods.
 
 ### 7.11.0 (2026-12-22)
 
