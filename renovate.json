@@ -5,7 +5,8 @@
   ],
   "packageRules": [{
       "matchPackageNames": [
-        "!phpunit/phpunit"
-      ]
+        "phpunit/phpunit"
+      ],
+      "enabled": false
   }]
 }
