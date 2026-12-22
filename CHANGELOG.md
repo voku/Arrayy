@@ -1,11 +1,20 @@
 # Changelog
 
-### 7.12.0 (unreleased)
+### 7.12.0 (2026-12-22)
+
+This release changes PHPStan types only. Nothing changes at runtime.
 
 #### Compatibility
 
-- PHPStan reports contradictory type arguments, for example `Arrayy<int, string, array{id: int, name: string}>`: the keys and values of the third argument must match the first two (issue #192). There is no runtime change.
-- **This needs PHPStan 2.4 or newer.** Older versions wrongly report the short form `Arrayy<int, string>` with `generics.notSubtype`, because they do not use the first two arguments for the omitted third one. Update PHPStan, or ignore this identifier until then.
+- **PHPStan 2.4 or newer is needed.** Older versions wrongly report the short form `Arrayy<int, string>` with `generics.notSubtype`, because they do not use the first two type arguments for the omitted third one. Update PHPStan, or ignore this identifier until then.
+- PHPStan reports a third type argument whose keys or values do not match the first two (issue #192):
+  - It can be contradictory, for example `Arrayy<int, string, array{id: int, name: string}>`.
+  - It can also be too wide, for example `Arrayy<int, User, User[]>`, because `User[]` allows string keys. Use `array<int, User>`, `list<User>` or the short form `Arrayy<int, User>`.
+- A subclass that passes on three type arguments of its own needs the new bound, too: `@template TData of array<TKey, T>`. With the old bound `array<array-key, mixed>`, PHPStan still accepts contradictory arguments for this subclass.
+
+#### Tests and tooling
+
+- CI checks that PHPStan reports exactly the expected errors for wrong type arguments. Development requires PHPStan 2.4.
 
 ### 7.11.2 (2026-12-22)
 
