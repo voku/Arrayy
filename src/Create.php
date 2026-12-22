@@ -8,15 +8,21 @@ namespace Arrayy {
     use Arrayy\TypeCheck\TypeCheckInterface;
 
     if (!\function_exists('Arrayy\create')) {
+        // TCreateKey and TCreateValue are for editors that read the normal tags. The condition in @phpstan-param only
+        // names them, because PHPStan reports templates that no parameter uses; $data is TCreateData in both cases.
+        // Psalm cannot read that condition, so it has its own tag.
         /**
          * Creates a Arrayy object.
          *
-         * @param mixed $data
+         * @param array<TCreateKey,TCreateValue>|mixed $data
          *
-         * @return Arrayy<int|string,mixed,array<int|string,mixed>>
+         * @return Arrayy<TCreateKey,TCreateValue,array<TCreateKey,TCreateValue>>
          *
          * @template TCreateData
-         * @phpstan-param TCreateData $data
+         * @template TCreateKey of array-key = int|string
+         * @template TCreateValue = mixed
+         * @psalm-param TCreateData $data
+         * @phpstan-param (TCreateValue is TCreateKey ? TCreateData : TCreateData) $data
          * @phpstan-return Arrayy<(TCreateData is array<array-key,mixed> ? key-of<TCreateData> : int|string),(TCreateData is array<array-key,mixed> ? value-of<TCreateData> : mixed),(TCreateData is array<array-key,mixed> ? TCreateData : array<int|string,mixed>)>
          */
         function create($data): Arrayy
