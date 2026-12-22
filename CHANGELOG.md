@@ -1,5 +1,9 @@
 # Changelog
 
+### 7.11.1 (unreleased)
+
+- Editors that read the normal PHPDoc now know the key and value types of an array passed to `Arrayy\create()`, as PHPStan already does. For other input, they show the same types as before (issue #194).
+
 ### 7.11.0 (2026-12-22)
 
 #### Compatibility and behavior
