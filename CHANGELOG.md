@@ -1,16 +1,25 @@
 # Changelog
 
-### 7.11.2 (unreleased)
+### 7.11.2 (2026-12-22)
 
-- A loop over an `Arrayy` whose data comes from a generator, for example after `filter()`, no longer changes the object (issue #206):
-  - After a loop, methods such as `pop()`, `find()`, `toList()` and `map()` see nested arrays as arrays again. They got `Arrayy` objects.
+These fixes are mostly about lazy data: an `Arrayy` whose data comes from a generator, for example after `filter()` or `map()`.
+
+#### Fixed
+
+- A loop over lazy data no longer changes the object (issue #206):
   - Nested loops over the same object visit every combination. A loop that reads or changes the object, for example with `count()`, `find()` or `pop()`, visits every element. Before, such a loop could end early or never end.
-  - `current()`, `key()` and `next()` have their own position, which a loop does not move, as for data passed as an array. In or after a loop they no longer continue at its position.
-- `prependImmutable()` no longer loses the new value when its key is already taken:
-  - `a([3, 1])->prependImmutable(9)` gives `[9, 3, 1]`. It gave `[3, 1]`. Integer keys are counted again only from the element on that already has key `0`, so other results stay the same.
-  - With a key, the new value replaces the old one, as with `prepend()`.
-- Looping over a row works when the row comes from a loop over data from a generator, for example after `filter()`. It threw a `TypeError`.
-- `end()` returns the last element of such data. It returned `false`.
+  - After a loop, methods such as `pop()`, `find()`, `toList()` and `map()` see nested arrays as arrays again. They got `Arrayy` objects.
+  - `group()` with a key instead of a callback no longer keeps only the first element of lazy data.
+- `prependImmutable()` no longer loses the new value when its key is already taken (PR #208). `a([3, 1])->prependImmutable(9)` gives `[9, 3, 1]`. It gave `[3, 1]`.
+- Looping over a row works when the row comes from a loop over lazy data. It threw a `TypeError` (PR #208).
+- `end()` returns the last element of lazy data. It returned `false` (PR #208).
+
+#### Compatibility
+
+- `current()`, `key()` and `next()` have their own position, which a loop over lazy data does not move, as for data passed as an array. In or after a loop they no longer continue at its position.
+- `prependImmutable()` without a key counts integer keys again only from the element on that already has key `0`. All other keys stay the same.
+- `prependImmutable()` with a key that is already taken replaces the old value, as `prepend()` does. `toList()`, `values()` and loops returned both values before.
+- `end()` on lazy data reads all of it into an array, as `last()` does.
 
 ### 7.11.1 (2026-12-22)
 
