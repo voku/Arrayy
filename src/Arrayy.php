@@ -546,10 +546,12 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function getIterator(): \Iterator
     {
         if ($this->generator instanceof ArrayyRewindableGenerator) {
+            // The iterator wraps array elements as Arrayy objects. It must not replace $this->generator, because later
+            // reads need the plain elements and every loop needs its own position.
             $generator = clone $this->generator;
 
             /** @phpstan-var \Arrayy\ArrayyRewindableGenerator<TKey,T> */
-            $generatorTmp = new ArrayyRewindableExtendedGenerator(
+            $iterator = new ArrayyRewindableExtendedGenerator(
                 static function () use ($generator): \Generator {
                     yield from $generator;
                 },
@@ -557,9 +559,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 static::class
             );
 
-            $this->generator = $generatorTmp;
-
-            return $this->generator;
+            return $iterator;
         }
 
         $iterator = $this->getIteratorClass();
@@ -3391,7 +3391,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function &getGeneratorByReference(): \Generator
     {
         if ($this->generator instanceof ArrayyRewindableGenerator) {
-            foreach ($this->generator as $key => $value) {
+            // Own position, see getGenerator().
+            foreach (clone $this->generator as $key => $value) {
                 yield $key => $value;
             }
 
@@ -3416,7 +3417,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function getGenerator(): \Generator
     {
         if ($this->generator instanceof ArrayyRewindableGenerator) {
-            yield from $this->generator;
+            // Lazy objects built from this one read through here, so every reader needs its own position.
+            yield from clone $this->generator;
 
             return;
         }

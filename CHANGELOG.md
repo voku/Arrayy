@@ -1,5 +1,12 @@
 # Changelog
 
+### 7.11.2 (unreleased)
+
+- A loop over an `Arrayy` whose data comes from a generator, for example after `filter()`, no longer changes the object (issue #206):
+  - After a loop, methods such as `pop()`, `find()`, `toList()` and `map()` see nested arrays as arrays again. They got `Arrayy` objects.
+  - Nested loops over the same object visit every combination. A loop that reads or changes the object, for example with `count()`, `find()` or `pop()`, visits every element. Before, such a loop could end early or never end.
+  - `current()`, `key()` and `next()` have their own position, which a loop does not move, as for data passed as an array. In or after a loop they no longer continue at its position.
+
 ### 7.11.1 (2026-12-22)
 
 #### Compatibility
