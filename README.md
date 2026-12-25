@@ -466,7 +466,7 @@ WARNING: Creates an Arrayy object by reference.
 
 ```php
 $array = array('fòô', 'bàř');
-$arrayy = A::createByReference($array); // Arrayy['fòô', 'bàř']
+$arrayy = (new A())->createByReference($array); // Arrayy['fòô', 'bàř']
 ```
 
 ##### createFromJson(string $json) : Arrayy (Immutable)
@@ -875,7 +875,7 @@ Add new values (optional using dot-notation).
 - `int|string|null $key`
 
 **Return:**
-- `static <p>(Immutable) Return this Arrayy object, with the appended values.</p>`
+- `static <p>(Mutable) Return this Arrayy object, with the appended values.</p>`
 
 --------
 
@@ -2186,7 +2186,7 @@ alias: for "Arrayy->randomValues()"
 - `int $number`
 
 **Return:**
-- `static <p>(Immutable)</p>`
+- `static <p>(Mutable)</p>`
 
 --------
 

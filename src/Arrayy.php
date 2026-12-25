@@ -263,7 +263,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * @param int|string|null $key
      *
      * @return static
-     *                <p>(Immutable) Return this Arrayy object, with the appended values.</p>
+     *                <p>(Mutable) Return this Arrayy object, with the appended values.</p>
      *
      * @phpstan-param T $value
      * @phpstan-param TKey $key
@@ -3521,7 +3521,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * @param int $number
      *
      * @return static
-     *                <p>(Immutable)</p>
+     *                <p>(Mutable)</p>
      *
      * @see          Arrayy::randomValues()
      *

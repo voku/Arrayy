@@ -465,7 +465,7 @@ WARNING: Creates an Arrayy object by reference.
 
 ```php
 $array = array('fòô', 'bàř');
-$arrayy = A::createByReference($array); // Arrayy['fòô', 'bàř']
+$arrayy = (new A())->createByReference($array); // Arrayy['fòô', 'bàř']
 ```
 
 ##### createFromJson(string $json) : Arrayy (Immutable)
