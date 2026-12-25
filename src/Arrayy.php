@@ -1902,15 +1902,23 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $objectArray = $object;
         }
 
-        foreach ($objectArray as $key => $value) {
-            if ($key !== null) {
-                $data[$key] = $value;
-            }
-        }
-
         /**
          * @psalm-suppress ImpureMethodCall - object is already re-created
          */
+        foreach ($objectArray as $key => $value) {
+            if ($key === null) {
+                continue;
+            }
+
+            if (\array_key_exists($key, $data)) {
+                // An iterator can have the same key again, then the later value replaces the first one.
+                $arrayy->internalSetAll($data, true);
+                $data = [];
+            }
+
+            $data[$key] = $value;
+        }
+
         $arrayy->internalSetAll($data, true);
 
         return $arrayy;
@@ -8058,7 +8066,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     private function internalSetAll(array $data, bool $checkProperties)
     {
         $shorterKeys = $this->shorterKeysOfPaths($data);
-        if ($shorterKeys === []) {
+        if ($shorterKeys === [] && $this->array === []) {
             foreach ($data as $key => $value) {
                 $this->internalSet($key, $value, $checkProperties);
             }
@@ -8066,28 +8074,49 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             return;
         }
 
-        if ($checkProperties && $this->properties !== []) {
-            foreach ($data as $key => $valueToCheck) {
-                $this->checkType($key, $valueToCheck);
-            }
-        }
-
         $pathsAfterKey = $this->pathsAfterKey($data, $shorterKeys);
         foreach ($data as $key => $value) {
-            // A path that is set again after another key is also set here, so that the order of the keys stays the same.
-            if (!isset($shorterKeys[$key]) || !$this->isPathBlocked($key)) {
-                $this->internalSet($key, $value, false);
+            if (!isset($shorterKeys[$key])) {
+                $this->internalSetOrKeepKey($key, $value, $checkProperties);
+            } elseif (!$this->isPathBlocked($key)) {
+                // For the order of the keys and the type check. It is set again below, after the shorter keys.
+                $this->internalSet($key, $value, $checkProperties);
             }
 
             $pathsByDepth = $pathsAfterKey[$key] ?? [];
             \ksort($pathsByDepth);
             foreach (\array_merge(...$pathsByDepth) as $path) {
-                if ($this->isPathBlocked($path)) {
-                    $this->array[$path] = $data[$path];
-                } else {
-                    $this->internalSet($path, $data[$path], false);
-                }
+                $this->internalSetOrKeepKey($path, $data[$path], $checkProperties);
             }
+        }
+    }
+
+    /**
+     * Set a value, but keep a key with a path as it is if something that is no array is in the way.
+     *
+     * @param int|string $key
+     * @param mixed      $value
+     * @param bool       $checkProperties
+     *
+     * @return void
+     */
+    private function internalSetOrKeepKey($key, $value, bool $checkProperties)
+    {
+        if (!\is_string($key) || (!\array_key_exists($key, $this->array) && !$this->isPathBlocked($key))) {
+            $this->internalSet($key, $value, $checkProperties);
+
+            return;
+        }
+
+        // With a separator that is not in the key, the key is no path. "internalSet()" is used, because a subclass can
+        // override it.
+        $pathSeparator = $this->pathSeparator;
+        $this->pathSeparator = $key . $pathSeparator . '.';
+
+        try {
+            $this->internalSet($key, $value, $checkProperties);
+        } finally {
+            $this->pathSeparator = $pathSeparator;
         }
     }
 
@@ -8189,6 +8218,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     private function isPathBlocked(string $path): bool
     {
+        if (!$this->pathSeparator) {
+            return false;
+        }
+
         $container = $this->array;
         foreach (\explode($this->pathSeparator, $path, -1) as $segment) {
             $container = $container[$segment] ?? null;

@@ -6599,6 +6599,46 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame(['a' => 2], $arrayy->remove('a.b')->getArray());
     }
 
+    public function testKeysWithADotOfAnIteratorWithRepeatedKeys(): void
+    {
+        $create = static function (array $entries): array {
+            return A::createFromObject((static function () use ($entries) {
+                foreach ($entries as [$key, $value]) {
+                    yield $key => $value;
+                }
+            })())->getArray();
+        };
+
+        static::assertSame(['a' => ['b' => 3]], $create([['a.b', 1], ['a', ['b' => 2]], ['a.b', 3]]));
+        static::assertSame(['a' => 1, 'a.b' => 3], $create([['a', 1], ['a.b', 2], ['a.b', 3]]));
+        static::assertSame(['a' => ['c' => 4], 'a.b' => 3], $create([['a', 1], ['a.b', 3], ['a', ['c' => 4]]]));
+        static::assertSame(['a' => 1, 'c' => 4, 'a.b' => 2], $create([['a', 1], ['c', 3], ['c', 4], ['a.b', 2]]));
+        static::assertSame(['x' => 3, 'y' => 2], $create([['x', 1], ['y', 2], [null, 4], ['x', 3]]));
+
+        // Also a value that is replaced by a later one has to have the right type.
+        $this->expectException(\TypeError::class);
+        \Arrayy\Type\StringCollection::createFromObject((static function () {
+            yield 'k' => 1;
+            yield 'k' => 'x';
+        })());
+    }
+
+    public function testKeysWithADotInACollection(): void
+    {
+        $strings = \Arrayy\Collection\Collection::construct('string', ['z']);
+        $collection = new \Arrayy\Type\StringCollection(['a.b' => $strings, 'a' => 'x', 'c' => 'y']);
+        static::assertSame(['a' => 'x', 'a.b' => 'z', 'c' => 'y'], $collection->getArray());
+
+        // The separator is the same as before.
+        static::assertSame('q', $collection->set('d.e', 'q')->getArray()['d']['e']);
+
+        $this->expectException(\TypeError::class);
+        \Arrayy\Collection\Collection::construct(
+            'string|' . \Arrayy\Collection\Collection::class,
+            ['a.b' => 'ok', 'a' => \Arrayy\Collection\Collection::construct('int', [1])]
+        );
+    }
+
     public function testTypeOfKeysWithADotAndShorterKeys(): void
     {
         $class = \get_class(new class() extends A {
