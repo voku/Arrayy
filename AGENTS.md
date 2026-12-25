@@ -34,7 +34,8 @@ src/
   Mapper/                             # JSON mapper
 
 tests/
-  ArrayyTest.php                      # Main test file (~6500+ lines), all tests in one class
+  ArrayyTest.php                      # Main test file, about two thirds of all tests
+  Collection/                         # Tests of the typed collections
 
 build/
   generate_docs.php                   # Regenerates README.md from src/Arrayy.php + build/docs/base.md
@@ -54,7 +55,7 @@ php vendor/bin/phpunit --no-coverage
 ```
 
 - Tests use PHPUnit (supports `~6.0 || ~7.0 || ~9.0`)
-- All tests are in a single class `Arrayy\tests\ArrayyTest` in `tests/ArrayyTest.php`
+- Most tests are in the class `Arrayy\tests\ArrayyTest` in `tests/ArrayyTest.php`, the others in about 40 smaller classes below `tests/`
 - There are no known failures: the whole suite passes on every PHP version in CI
 - Run targeted tests with `--filter "testMethodName"` to speed up iteration
 
@@ -94,6 +95,8 @@ php build/generate_docs.php
 ```
 
 This reads `src/Arrayy.php` docblocks and `build/docs/base.md`, then writes `README.md`.
+
+Run it after every change of a description, an example, a `@param` or a `@return` of a public method. CI generates the file again and fails if it differs.
 
 ---
 
@@ -137,6 +140,9 @@ All public methods in `src/Arrayy.php` follow this pattern:
 ### Immutable vs Mutable
 - Immutable methods return `static` and create a new instance via `static::create()`
 - Mutable methods return `$this` and modify `$this->array` directly
+
+### Subclasses override public methods
+- `Arrayy` is not final, and the README tells users to extend it. A wider parameter type, one more parameter or a new return type of a public method is a fatal error in a subclass that overrides this method. Treat it as a breaking change and name it under "Compatibility" in `CHANGELOG.md`
 
 ### Generator-backed iteration
 - Use `$this->getGenerator()` instead of `$this->array` to support lazy/generator-backed arrays
