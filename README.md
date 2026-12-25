@@ -4031,7 +4031,11 @@ var_dump($under); // Arrayy[1, 3, 5, 2, 4]
 <a href="#voku-php-readme-class-methods">↑</a>
 Split an array in the given amount of pieces.
 
+All pieces have the same size, only the last one can be smaller. So you can get fewer pieces:
+5 values in 4 pieces are 2, 2 and 1 values. Use chunk() if you need pieces of a given size.
+
 EXAMPLE: <code>
+a([1, 2, 3, 4, 5])->split(2); // Arrayy[[1, 2, 3], [4, 5]]
 a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 </code>
 

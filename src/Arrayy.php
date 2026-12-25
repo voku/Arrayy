@@ -6832,7 +6832,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Split an array in the given amount of pieces.
      *
+     * All pieces have the same size, only the last one can be smaller. So you can get fewer pieces:
+     * 5 values in 4 pieces are 2, 2 and 1 values. Use chunk() if you need pieces of a given size.
+     *
      * EXAMPLE: <code>
+     * a([1, 2, 3, 4, 5])->split(2); // Arrayy[[1, 2, 3], [4, 5]]
      * a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
      * </code>
      *
@@ -6853,56 +6857,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             throw new \InvalidArgumentException('The $numberOfPieces parameter can only contain positive values.');
         }
 
-        if ($keepKeys) {
-            $generator = function () use ($numberOfPieces) {
-                $carry = [];
-                $i = 1;
-                foreach ($this->getGenerator() as $key => $value) {
-                    $carry[$key] = $value;
-
-                    if ($i % $numberOfPieces !== 0) {
-                        ++$i;
-
-                        continue;
-                    }
-
-                    yield $carry;
-
-                    $carry = [];
-                    $i = 1;
-                }
-
-                if ($carry !== []) {
-                    yield $carry;
-                }
-            };
-        } else {
-            $generator = function () use ($numberOfPieces) {
-                $carry = [];
-                $i = 1;
-                foreach ($this->getGenerator() as $value) {
-                    $carry[] = $value;
-
-                    if ($i % $numberOfPieces !== 0) {
-                        ++$i;
-
-                        continue;
-                    }
-
-                    yield $carry;
-
-                    $carry = [];
-                    $i = 1;
-                }
-
-                if ($carry !== []) {
-                    yield $carry;
-                }
-            };
-        }
+        // The size of a piece depends on the number of elements, so lazy data is read here.
+        $array = $this->toArray(false, $keepKeys);
 
         return static::create(
-            $generator,
+            \array_chunk($array, \max(1, (int) \ceil(\count($array) / $numberOfPieces)), $keepKeys),
             $this->iteratorClass,
             false
         );
