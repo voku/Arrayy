@@ -2237,6 +2237,7 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         $result = $arrayy->chunk(2);
 
         static::assertSame([[-9, -8], [-7, 1.32]], $result->getArray());
+        static::assertSame([[-9], [-8], [-7], [1.32]], $arrayy->chunk(1)->getArray());
     }
 
     /**
@@ -7067,7 +7068,7 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
     /**
      * @return array<string, array{0: \Closure(A<int, int, array<int, int>>): mixed, 1: string}>
      */
-    public function stepOrNumberOfPiecesBelowOneProvider(): array
+    public function sizeBelowOneProvider(): array
     {
         return [
             'nth(0)'          => [static fn (A $arrayy): A => $arrayy->nth(0), '$step'],
@@ -7076,15 +7077,18 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
             'split(-2)'       => [static fn (A $arrayy): A => $arrayy->split(-2), '$numberOfPieces'],
             'split(0, true)'  => [static fn (A $arrayy): A => $arrayy->split(0, true), '$numberOfPieces'],
             'split(-2, true)' => [static fn (A $arrayy): A => $arrayy->split(-2, true), '$numberOfPieces'],
+            'chunk(0)'        => [static fn (A $arrayy): A => $arrayy->chunk(0), '$size'],
+            'chunk(-1)'       => [static fn (A $arrayy): A => $arrayy->chunk(-1), '$size'],
+            'chunk(0, true)'  => [static fn (A $arrayy): A => $arrayy->chunk(0, true), '$size'],
         ];
     }
 
     /**
      * The call itself fails, not a later read of the lazy result.
      *
-     * @dataProvider stepOrNumberOfPiecesBelowOneProvider
+     * @dataProvider sizeBelowOneProvider
      */
-    public function testStepOrNumberOfPiecesBelowOne(\Closure $call, string $parameter): void
+    public function testSizeBelowOne(\Closure $call, string $parameter): void
     {
         foreach ([[1, 2, 3], []] as $array) {
             try {

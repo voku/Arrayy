@@ -1073,7 +1073,7 @@ a([-9, -8, -7, 1.32])->chunk(2); // Arrayy[[-9, -8], [-7, 1.32]]
 </code>
 
 **Parameters:**
-- `int $size <p>Size of each chunk.</p>`
+- `int $size <p>Size of each chunk, 1 or more.</p>`
 - `bool $preserveKeys <p>Whether array keys are preserved or no.</p>`
 
 **Return:**

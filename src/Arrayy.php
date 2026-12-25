@@ -1289,8 +1289,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a([-9, -8, -7, 1.32])->chunk(2); // Arrayy[[-9, -8], [-7, 1.32]]
      * </code>
      *
-     * @param int  $size         <p>Size of each chunk.</p>
+     * @param int  $size         <p>Size of each chunk, 1 or more.</p>
      * @param bool $preserveKeys <p>Whether array keys are preserved or no.</p>
+     *
+     * @throws \InvalidArgumentException if $size is below 1
      *
      * @return static|static[]
      *                <p>(Immutable) A new array of chunks from the original array.</p>
@@ -1298,8 +1300,12 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * @phpstan-return static
      * @psalm-mutation-free
      */
-    public function chunk($size, $preserveKeys = false): self
+    public function chunk(int $size, $preserveKeys = false): self
     {
+        if ($size < 1) {
+            throw new \InvalidArgumentException('The $size parameter can only contain positive values.');
+        }
+
         if ($preserveKeys) {
             $generator = function () use ($size) {
                 $values = [];
