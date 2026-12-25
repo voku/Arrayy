@@ -439,9 +439,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * </code>
      *
      * <p>
-     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see Countable}.
-     * The interface has exactly one method, {@see Countable::count()}, which returns the return value for the count()
-     * function. Please see the {@see Array} section of the manual for a detailed explanation of how arrays are
+     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see \Countable}.
+     * The interface has exactly one method, {@see \Countable::count()}, which returns the return value for the count()
+     * function. Please see the {@see \Array} section of the manual for a detailed explanation of how arrays are
      * implemented and used in PHP.
      * </p>
      *
@@ -6486,9 +6486,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * Counts all elements in an array, or something in an object.
      *
      * <p>
-     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see Countable}.
-     * The interface has exactly one method, {@see Countable::count()}, which returns the return value for the count()
-     * function. Please see the {@see Array} section of the manual for a detailed explanation of how arrays are
+     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see \Countable}.
+     * The interface has exactly one method, {@see \Countable::count()}, which returns the return value for the count()
+     * function. Please see the {@see \Array} section of the manual for a detailed explanation of how arrays are
      * implemented and used in PHP.
      * </p>
      *
