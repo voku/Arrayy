@@ -2555,6 +2555,50 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame($testArray, $arrayy->toArray());
     }
 
+    /**
+     * @return array<string, array{0: \Closure(A<string, int, array<string, int>>): mixed}>
+     */
+    public function copyOfAReferenceProvider(): array
+    {
+        $compare = static fn (int|string $a, int|string $b): int => $a <=> $b;
+
+        return [
+            'clone'                       => [static fn (A $arrayy): A => (clone $arrayy)->set('a', 9)],
+            'get()'                       => [static fn (A $arrayy): A => $arrayy->get()->set('a', 9)],
+            'arsortImmutable()'           => [static fn (A $arrayy): A => $arrayy->arsortImmutable()],
+            'asortImmutable()'            => [static fn (A $arrayy): A => $arrayy->asortImmutable()],
+            'customSortKeysImmutable()'   => [static fn (A $arrayy): A => $arrayy->customSortKeysImmutable($compare)],
+            'customSortValuesImmutable()' => [static fn (A $arrayy): A => $arrayy->customSortValuesImmutable($compare)],
+            'krsortImmutable()'           => [static fn (A $arrayy): A => $arrayy->krsortImmutable()],
+            'ksortImmutable()'            => [static fn (A $arrayy): A => $arrayy->ksortImmutable()],
+            'natcasesortImmutable()'      => [static fn (A $arrayy): A => $arrayy->natcasesortImmutable()],
+            'natsortImmutable()'          => [static fn (A $arrayy): A => $arrayy->natsortImmutable()],
+            'rsortImmutable()'            => [static fn (A $arrayy): A => $arrayy->rsortImmutable()],
+            'sortImmutable()'             => [static fn (A $arrayy): A => $arrayy->sortImmutable()],
+            'sortKeysImmutable()'         => [static fn (A $arrayy): A => $arrayy->sortKeysImmutable()],
+            'uasortImmutable()'           => [static fn (A $arrayy): A => $arrayy->uasortImmutable($compare)],
+            'uksortImmutable()'           => [static fn (A $arrayy): A => $arrayy->uksortImmutable($compare)],
+        ];
+    }
+
+    /**
+     * A copy has its own array, also after createByReference().
+     *
+     * @dataProvider copyOfAReferenceProvider
+     */
+    public function testCopyOfAReferenceDoesNotChangeTheOriginal(\Closure $changeCopy): void
+    {
+        $array = ['c' => 3, 'a' => 1, 'b' => 2];
+        $arrayy = (new A())->createByReference($array);
+
+        static::assertNotSame($array, $changeCopy($arrayy)->toArray(), 'the copy is changed');
+        static::assertSame(['c' => 3, 'a' => 1, 'b' => 2], $array);
+
+        // the object itself still writes into the array of the caller
+        $arrayy->set('d', 4);
+        static::assertSame(['c' => 3, 'a' => 1, 'b' => 2, 'd' => 4], $array);
+    }
+
     public function testCreateFromJsonApiResponse(): void
     {
         $str = '

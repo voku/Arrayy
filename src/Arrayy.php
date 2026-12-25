@@ -150,6 +150,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         if ($this->generator !== null) {
             $this->generator = clone $this->generator;
         }
+
+        // After createByReference() the array belongs to the caller. Without this step the copy would share it, and
+        // methods such as sortImmutable(), which change a copy, would change the original.
+        $array = $this->array;
+        $this->array = &$array;
     }
 
     /**
