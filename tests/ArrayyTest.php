@@ -7096,12 +7096,77 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /**
+     * The number is the number of pieces, as up to version 7.8.0. From 7.8.1 to 7.12.0 it was the size of a piece.
+     *
+     * @return array<string, array{0: array<array-key, int>, 1: int, 2: array<int, array<array-key, int>>, 3?: array<int, array<array-key, int>>}>
+     */
+    public function numberOfPiecesProvider(): array
+    {
+        return [
+            // array, number of pieces, pieces without keys, pieces with keys (if they differ)
+            '5 in 2: the first piece is bigger'  => [[1, 2, 3, 4, 5], 2, [[1, 2, 3], [4, 5]], [[0 => 1, 1 => 2, 2 => 3], [3 => 4, 4 => 5]]],
+            '5 in 3'                             => [[1, 2, 3, 4, 5], 3, [[1, 2], [3, 4], [5]], [[0 => 1, 1 => 2], [2 => 3, 3 => 4], [4 => 5]]],
+            '5 in 4: only 3 pieces'              => [[1, 2, 3, 4, 5], 4, [[1, 2], [3, 4], [5]], [[0 => 1, 1 => 2], [2 => 3, 3 => 4], [4 => 5]]],
+            '6 in 2'                             => [[1, 2, 3, 4, 5, 6], 2, [[1, 2, 3], [4, 5, 6]], [[0 => 1, 1 => 2, 2 => 3], [3 => 4, 4 => 5, 5 => 6]]],
+            '10 in 4: the last piece is smaller' => [\range(1, 10), 4, [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10]], [[0 => 1, 1 => 2, 2 => 3], [3 => 4, 4 => 5, 5 => 6], [6 => 7, 7 => 8, 8 => 9], [9 => 10]]],
+            '3 in 1: everything in one piece'    => [[1, 2, 3], 1, [[1, 2, 3]]],
+            '3 in 3'                             => [[1, 2, 3], 3, [[1], [2], [3]], [[0 => 1], [1 => 2], [2 => 3]]],
+            '3 in 5: only 3 pieces'              => [[1, 2, 3], 5, [[1], [2], [3]], [[0 => 1], [1 => 2], [2 => 3]]],
+            'string keys'                        => [['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 5], 2, [[1, 2, 3], [4, 5]], [['a' => 1, 'b' => 2, 'c' => 3], ['d' => 4, 'e' => 5]]],
+            'integer keys with gaps'             => [[7 => 1, 3 => 2, 9 => 3], 2, [[1, 2], [3]], [[7 => 1, 3 => 2], [9 => 3]]],
+            'empty in 1'                         => [[], 1, []],
+            'empty in 2'                         => [[], 2, []],
+        ];
+    }
+
+    /**
+     * @param array<array-key, int>                  $array
+     * @param array<int, array<array-key, int>>      $pieces
+     * @param array<int, array<array-key, int>>|null $piecesWithKeys
+     *
+     * @dataProvider numberOfPiecesProvider
+     */
+    public function testSplitGivesTheNumberOfPieces(array $array, int $numberOfPieces, array $pieces, ?array $piecesWithKeys = null): void
+    {
+        $lazy = A::createFromGeneratorFunction(static function () use ($array): \Generator {
+            yield from $array;
+        });
+
+        foreach (['array' => A::create($array), 'lazy data' => $lazy] as $name => $arrayy) {
+            static::assertSame($pieces, $arrayy->split($numberOfPieces)->toArray(), $name);
+            static::assertSame($piecesWithKeys ?? $pieces, $arrayy->split($numberOfPieces, true)->toArray(), $name . ', keys kept');
+            static::assertSame($array, $arrayy->toArray(), $name . ' is not changed');
+        }
+    }
+
+    public function testSplitWithoutArgumentsGivesTwoPieces(): void
+    {
+        static::assertSame([[1, 2, 3], [4, 5, 6]], A::create([1, 2, 3, 4, 5, 6])->split()->toArray());
+    }
+
+    public function testSplitKeepsValuesWithTheSameKeyOfAGenerator(): void
+    {
+        $arrayy = A::createFromGeneratorFunction(static function (): \Generator {
+            yield 'x' => 1;
+            yield 'x' => 2;
+            yield 'x' => 3;
+        });
+
+        static::assertSame([[1, 2], [3]], $arrayy->split(2)->toArray());
+    }
+
+    public function testSplitKeepsTheClass(): void
+    {
+        $pieces = (new \Arrayy\Type\StringCollection(['a', 'b', 'c']))->split(2);
+
+        static::assertInstanceOf(\Arrayy\Type\StringCollection::class, $pieces);
+        static::assertSame([['a', 'b'], ['c']], $pieces->toArray());
+    }
+
     public function testSplit(): void
     {
         self::assertArrayy(A::create()->split());
-
-        // 1 is a valid value
-        static::assertSame(['a', 'b'], \array_merge(...A::create(['a', 'b'])->split(1)->toArray()));
 
         static::assertSame(
             A::create([['a', 'b'], ['c', 'd']])->getArray(),
