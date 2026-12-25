@@ -6467,6 +6467,45 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertNull($resultTmp);
     }
 
+    /**
+     * The section "Keys with a dot" in "build/docs/base.md" describes these results.
+     */
+    public function testKeysWithADot(): void
+    {
+        $data = ['a.b' => 1, 'c' => ''];
+        $lazy = A::createFromGeneratorFunction(static function () use ($data) {
+            yield from $data;
+        });
+        $reference = (new A())->createByReference($data);
+
+        static::assertSame(['a' => ['b' => 1], 'c' => ''], (new A($data))->getArray());
+        static::assertSame(['a' => ['b' => 1], 'c' => ''], A::create($data)->getArray());
+        static::assertSame(1, (new A($data))->get('a.b'));
+
+        foreach ([$lazy, $reference] as $arrayy) {
+            static::assertSame($data, $arrayy->getArray());
+            static::assertSame(1, $arrayy->get('a.b'));
+            static::assertSame(['a.b' => 1], $arrayy->filter()->getArray());
+            static::assertSame(['a.b' => 2, 'c' => 2], $arrayy->map(static fn () => 2)->getArray());
+            static::assertSame(['a' => ['b' => 1]], $arrayy->stripEmpty()->getArray());
+            static::assertSame(['a' => ['b' => 1], 'c' => '', 'd' => 1], $arrayy->mergeAppendKeepIndex(['d' => 1])->getArray());
+        }
+
+        // Another separator set by a subclass keeps the key, "changeSeparator()" does not.
+        $subclass = new class($data) extends A {
+            protected $pathSeparator = '/';
+        };
+        static::assertSame($data, $subclass->getArray());
+        static::assertSame(['a.b' => 1], $subclass->stripEmpty()->getArray());
+        static::assertSame(1, $subclass::create(['a' => ['b' => 1]])->get('a/b'));
+
+        $changed = (new A($data))->changeSeparator('/');
+        static::assertSame(['a' => ['b' => 1], 'c' => ''], $changed->getArray());
+        $changed = (new A())->changeSeparator('/')->set('a.b', 1);
+        static::assertSame(['a.b' => 1], $changed->getArray());
+        static::assertSame(['a' => ['b' => 1]], $changed->stripEmpty()->getArray());
+    }
+
     public function testSetViaDotNotation(): void
     {
         $arrayy = new A(['Lars' => ['lastname' => 'Moelleken']]);

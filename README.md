@@ -116,6 +116,32 @@ $arrayy->Lars = array('lastname' => 'Müller');
 $arrayy->Lars->lastname; // 'Müller'
 ```
 
+### Keys with a dot
+
+A dot in a key is a path, also in an array that you pass to `new Arrayy()` or `create()`: the key `'a.b'` on the first level becomes `['a' => ['b' => …]]`.
+
+`createFromGeneratorFunction()` and `createByReference()` keep the key `'a.b'`, until a method builds a new object from an array. So `filter()` and `map()` keep it, but `stripEmpty()` and `mergeAppendKeepIndex()` nest it. `get('a.b')` finds the value in both cases.
+
+To always keep such keys, extend the class and set a separator that none of your keys contains. `changeSeparator()` is not enough: the constructor has already read the keys, and the new object that `stripEmpty()` returns uses the dot again.
+
+```php
+use Arrayy\Arrayy as A;
+
+class SlashArrayy extends A
+{
+    protected $pathSeparator = '/';
+}
+
+$data = ['a.b' => 1, 'c' => ''];
+$lazy = A::createFromGeneratorFunction(static function () use ($data) { yield from $data; });
+
+(new A($data))->getArray();                         // ['a' => ['b' => 1], 'c' => '']
+$lazy->filter()->getArray();                        // ['a.b' => 1]
+$lazy->stripEmpty()->getArray();                    // ['a' => ['b' => 1]]
+(new SlashArrayy($data))->stripEmpty()->getArray(); // ['a.b' => 1]
+(new SlashArrayy(['a' => ['b' => 1]]))->get('a/b'); // 1
+```
+
 ## PhpDoc array-shape / property checking
 
 The library offers type checking for phpdoc array-shape annotations, legacy `@property` phpdoc-class-comments, and native declared properties. Prefer the array-shape form because it can reuse the `Arrayy` template for IDE autocompletion and static-analysis support. `meta()` is also understood by PHPStan, so `meta()`-derived keys such as `$userMeta->city` and `$cityMeta->name` keep precise literal-string information during static analysis. When you want PHPStan to check reads precisely, prefer array-like access with literal keys (for example `$user['lastName']`) or narrowed `meta()` keys on these array-shape-based models. Do not combine array-shape annotations and `@property` tags on the same model.
@@ -866,7 +892,7 @@ foreach ($arrayy) as $key => $value) {
 </td><td><a href="#wherestring-keyorpropertyormethod-mixed-value-static">where</a>
 </td></tr></table>
 
-## add(mixed $value, int|string|null $key): static
+## `add(mixed $value, int|string|null $key): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Add new values (optional using dot-notation).
 
@@ -879,7 +905,7 @@ Add new values (optional using dot-notation).
 
 --------
 
-## append(mixed $value, mixed $key): $this
+## `append(mixed $value, mixed $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Append a (key) + value to the current array.
 
@@ -896,7 +922,7 @@ a(['fòô' => 'bàř'])->append('foo'); // Arrayy['fòô' => 'bàř', 0 => 'foo'
 
 --------
 
-## appendArrayValues(array $values, mixed $key): $this
+## `appendArrayValues(array $values, mixed $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Append a (key) + values to the current array.
 
@@ -913,7 +939,7 @@ a(['fòô' => ['bàř']])->appendArrayValues(['foo1', 'foo2'], 'fòô'); // Arra
 
 --------
 
-## appendImmutable(mixed $value, mixed $key): $this
+## `appendImmutable(mixed $value, mixed $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Append a (key) + value to the current array.
 
@@ -930,7 +956,7 @@ a(['fòô' => 'bàř'])->appendImmutable('foo')->getArray(); // ['fòô' => 'bà
 
 --------
 
-## appendToEachKey(int|string $prefix): static
+## `appendToEachKey(int|string $prefix): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Add a suffix to each key.
 
@@ -942,7 +968,7 @@ Add a suffix to each key.
 
 --------
 
-## appendToEachValue(float|int|string $prefix): static
+## `appendToEachValue(float|int|string $prefix): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Add a prefix to each value.
 
@@ -954,7 +980,7 @@ Add a prefix to each value.
 
 --------
 
-## arsort(): $this
+## `arsort(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array in reverse order and maintain index association.
 
@@ -966,7 +992,7 @@ __nothing__
 
 --------
 
-## arsortImmutable(): $this
+## `arsortImmutable(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array in reverse order and maintain index association.
 
@@ -978,7 +1004,7 @@ __nothing__
 
 --------
 
-## asort(int $sort_flags): $this
+## `asort(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by value.
 
@@ -990,7 +1016,7 @@ Sort the entries by value.
 
 --------
 
-## asortImmutable(int $sort_flags): $this
+## `asortImmutable(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by value.
 
@@ -1002,7 +1028,7 @@ Sort the entries by value.
 
 --------
 
-## at(\Closure $closure): static
+## `at(Closure $closure): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Iterate over the current array and execute a callback for each loop.
 
@@ -1015,14 +1041,14 @@ a(['foo', 'bar' => 'bis'])->at($closure); // Arrayy[':foo:', 'bar' => ':bis:']
 </code>
 
 **Parameters:**
-- `\Closure $closure`
+- `Closure $closure`
 
 **Return:**
 - `static <p>(Immutable)</p>`
 
 --------
 
-## average(int $decimals): float|int
+## `average(int $decimals): float|int`
 <a href="#voku-php-readme-class-methods">↑</a>
 Returns the average value of the current array.
 
@@ -1038,7 +1064,7 @@ a([-9, -8, -7, 1.32])->average(2); // -5.67
 
 --------
 
-## changeKeyCase(int $case): static
+## `changeKeyCase(int $case): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Changes all keys in an array.
 
@@ -1050,7 +1076,7 @@ Changes all keys in an array.
 
 --------
 
-## changeSeparator(non-empty-string $separator): $this
+## `changeSeparator(non-empty-string $separator): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Change the path separator of the array wrapper.
 
@@ -1064,7 +1090,7 @@ By default, the separator is: "."
 
 --------
 
-## chunk(int $size, bool $preserveKeys): static|static[]
+## `chunk(int $size, bool $preserveKeys): static|static[]`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create a chunked version of the current array.
 
@@ -1081,7 +1107,7 @@ a([-9, -8, -7, 1.32])->chunk(2); // Arrayy[[-9, -8], [-7, 1.32]]
 
 --------
 
-## clean(): static
+## `clean(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Clean all falsy values from the current array.
 
@@ -1097,7 +1123,7 @@ __nothing__
 
 --------
 
-## clear(int|int[]|string|string[]|null $key): $this
+## `clear(int|int[]|string|string[]|null $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 WARNING!!! -> Clear the current full array or a $key of it.
 
@@ -1113,7 +1139,7 @@ a([-8 => -9, 1, 2 => false])->clear(); // Arrayy[]
 
 --------
 
-## contains(float|int|string $value, bool $recursive, bool $strict): bool
+## `contains(float|int|string $value, bool $recursive, bool $strict): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if an item is in the current array.
 
@@ -1131,7 +1157,7 @@ a([1, true])->contains(true); // true
 
 --------
 
-## containsCaseInsensitive(mixed $value, bool $recursive): bool
+## `containsCaseInsensitive(mixed $value, bool $recursive): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if an (case-insensitive) string is in the current array.
 
@@ -1148,7 +1174,7 @@ a(['E', 'é'])->containsCaseInsensitive('É'); // true
 
 --------
 
-## containsKey(int|string $key): bool
+## `containsKey(int|string $key): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if the given key/index exists in the array.
 
@@ -1164,7 +1190,7 @@ a([1 => true])->containsKey(1); // true
 
 --------
 
-## containsKeys(array $needles, bool $recursive): bool
+## `containsKeys(array $needles, bool $recursive): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if all given needles are present in the array as key/index.
 
@@ -1181,7 +1207,7 @@ a([1 => true])->containsKeys(array(1 => 0)); // true
 
 --------
 
-## containsKeysRecursive(array $needles): bool
+## `containsKeysRecursive(array $needles): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if all given needles are present in the array as key/index.
 
@@ -1193,7 +1219,7 @@ Check if all given needles are present in the array as key/index.
 
 --------
 
-## containsOnly(float|int|string $value, bool $recursive, bool $strict): bool
+## `containsOnly(float|int|string $value, bool $recursive, bool $strict): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if an item is in the current array.
 
@@ -1211,7 +1237,7 @@ a([1, true])->containsOnly(true); // false
 
 --------
 
-## containsValue(float|int|string $value): bool
+## `containsValue(float|int|string $value): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->contains()"
 
@@ -1223,7 +1249,7 @@ alias: for "Arrayy->contains()"
 
 --------
 
-## containsValueRecursive(float|int|string $value): bool
+## `containsValueRecursive(float|int|string $value): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->contains($value, true)"
 
@@ -1235,7 +1261,7 @@ alias: for "Arrayy->contains($value, true)"
 
 --------
 
-## containsValues(array $needles): bool
+## `containsValues(array $needles): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if all given needles are present in the array.
 
@@ -1251,7 +1277,7 @@ a([1, true])->containsValues(array(1, true)); // true
 
 --------
 
-## count(int $mode): int
+## `count(int $mode): int`
 <a href="#voku-php-readme-class-methods">↑</a>
 Counts all elements in an array, or something in an object.
 
@@ -1274,7 +1300,7 @@ implemented and used in PHP.
 
 --------
 
-## countValues(): static
+## `countValues(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Counts all the values of an array
 
@@ -1286,7 +1312,7 @@ __nothing__
 
 --------
 
-## static create(mixed $data, string $iteratorClass, bool $checkPropertiesInConstructor): static
+## `static create(mixed $data, string $iteratorClass, bool $checkPropertiesInConstructor): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Creates an Arrayy object.
 
@@ -1300,19 +1326,19 @@ Creates an Arrayy object.
 
 --------
 
-## createByReference(array $array): $this
+## `createByReference(array &$array): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 WARNING: Creates an Arrayy object by reference.
 
 **Parameters:**
-- `array $array`
+- `array &$array`
 
 **Return:**
 - `$this <p>(Mutable) Return this Arrayy object.</p>`
 
 --------
 
-## static createFromArray(array $array): static
+## `static createFromArray(array $array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new Arrayy object via JSON.
 
@@ -1324,7 +1350,7 @@ Create an new Arrayy object via JSON.
 
 --------
 
-## static createFromGeneratorFunction(callable $generatorFunction): static
+## `static createFromGeneratorFunction(callable $generatorFunction): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance from a callable function which will return an Generator.
 
@@ -1336,19 +1362,19 @@ Create an new instance from a callable function which will return an Generator.
 
 --------
 
-## static createFromGeneratorImmutable(\Generator $generator): static
+## `static createFromGeneratorImmutable(Generator $generator): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance filled with a copy of values from a "Generator"-object.
 
 **Parameters:**
-- `\Generator $generator`
+- `Generator $generator`
 
 **Return:**
 - `static <p>(Immutable) Returns an new instance of the Arrayy object.</p>`
 
 --------
 
-## static createFromJson(string $json): static
+## `static createFromJson(string $json): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new Arrayy object via JSON.
 
@@ -1360,7 +1386,7 @@ Create an new Arrayy object via JSON.
 
 --------
 
-## static createFromJsonMapper(string $json): static
+## `static createFromJsonMapper(string $json): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an instance from JSON using the built-in mapper.
 
@@ -1377,19 +1403,19 @@ element-type validation.
 
 --------
 
-## static createFromObject(\Traversable $object): static
+## `static createFromObject(Traversable $object): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance filled with values from an object that is iterable.
 
 **Parameters:**
-- `\Traversable $object <p>iterable object</p>`
+- `Traversable $object <p>iterable object</p>`
 
 **Return:**
 - `static <p>(Immutable) Returns an new instance of the Arrayy object.</p>`
 
 --------
 
-## static createFromObjectVars(object $object): static
+## `static createFromObjectVars(object $object): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance filled with values from an object.
 
@@ -1401,7 +1427,7 @@ Create an new instance filled with values from an object.
 
 --------
 
-## static createFromString(string $str, non-empty-string|null $delimiter, string|null $regEx): static
+## `static createFromString(string $str, non-empty-string|null $delimiter, string|null $regEx): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new Arrayy object via string.
 
@@ -1415,12 +1441,12 @@ Create an new Arrayy object via string.
 
 --------
 
-## static createFromTraversableImmutable(\Traversable $traversable, bool $use_keys): static
+## `static createFromTraversableImmutable(Traversable $traversable, bool $use_keys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance filled with a copy of values from a "Traversable"-object.
 
 **Parameters:**
-- `\Traversable $traversable`
+- `Traversable $traversable`
 - `bool $use_keys [optional] <p> Whether to use the iterator element keys as index. </p>`
 
 **Return:**
@@ -1428,7 +1454,7 @@ Create an new instance filled with a copy of values from a "Traversable"-object.
 
 --------
 
-## static createWithRange(float|int|string $low, float|int|string $high, float|int $step): static
+## `static createWithRange(float|int|string $low, float|int|string $high, float|int $step): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an new instance containing a range of elements.
 
@@ -1442,7 +1468,7 @@ Create an new instance containing a range of elements.
 
 --------
 
-## current(): false|mixed
+## `current(): false|mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Gets the element of the array at the current internal iterator position.
 
@@ -1454,7 +1480,7 @@ __nothing__
 
 --------
 
-## customSortKeys(callable $callable): $this
+## `customSortKeys(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Custom sort by index via "uksort".
 
@@ -1477,7 +1503,7 @@ $resultArrayy = $arrayy->customSortKeys($callable); // Arrayy['one' => 1, 'three
 
 --------
 
-## customSortKeysImmutable(callable $callable): $this
+## `customSortKeysImmutable(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Custom sort by index via "uksort".
 
@@ -1489,7 +1515,7 @@ Custom sort by index via "uksort".
 
 --------
 
-## customSortValues(callable $callable): $this
+## `customSortValues(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Custom sort by value via "usort".
 
@@ -1512,7 +1538,7 @@ $resultArrayy = $arrayy->customSortValues($callable); // Arrayy[1, 2, 3]
 
 --------
 
-## customSortValuesImmutable(callable $callable): $this
+## `customSortValuesImmutable(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Custom sort by value via "usort".
 
@@ -1524,7 +1550,7 @@ Custom sort by value via "usort".
 
 --------
 
-## delete(int|int[]|string|string[] $keyOrKeys): void
+## `delete(int|int[]|string|string[] $keyOrKeys): void`
 <a href="#voku-php-readme-class-methods">↑</a>
 Delete the given key or keys.
 
@@ -1536,7 +1562,7 @@ Delete the given key or keys.
 
 --------
 
-## diff(array $array): static
+## `diff(array ...$array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return elements where the values that are only in the current array.
 
@@ -1552,7 +1578,7 @@ a([1 => 1, 2 => 2])->diff([1 => 1]); // Arrayy[2 => 2]
 
 --------
 
-## diffKey(array $array): static
+## `diffKey(array ...$array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return elements where the keys are only in the current array.
 
@@ -1564,7 +1590,7 @@ Return elements where the keys are only in the current array.
 
 --------
 
-## diffKeyAndValue(array $array): static
+## `diffKeyAndValue(array ...$array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return elements where the values and keys are only in the current array.
 
@@ -1576,7 +1602,7 @@ Return elements where the values and keys are only in the current array.
 
 --------
 
-## diffRecursive(array $array, array|\Generator|null $helperVariableForRecursion): static
+## `diffRecursive(array $array, array|Generator|null $helperVariableForRecursion): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return elements where the values are only in the current multi-dimensional array.
 
@@ -1586,14 +1612,14 @@ a([1 => [1 => 1], 2 => [2 => 2]])->diffRecursive([1 => [1 => 1]]); // Arrayy[2 =
 
 **Parameters:**
 - `array $array`
-- `array|\Generator|null $helperVariableForRecursion <p>(only for internal usage)</p>`
+- `array|Generator|null $helperVariableForRecursion <p>(only for internal usage)</p>`
 
 **Return:**
 - `static <p>(Immutable)</p>`
 
 --------
 
-## diffReverse(array $array): static
+## `diffReverse(array $array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return elements where the values that are only in the new $array.
 
@@ -1609,7 +1635,7 @@ a([1 => 1])->diffReverse([1 => 1, 2 => 2]); // Arrayy[2 => 2]
 
 --------
 
-## divide(): static
+## `divide(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Divide an array into two arrays. One with keys and the other with values.
 
@@ -1625,7 +1651,7 @@ __nothing__
 
 --------
 
-## each(\Closure $closure): static
+## `each(Closure $closure): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Iterate over the current array and modify the array's value.
 
@@ -1638,14 +1664,14 @@ a(['foo', 'bar' => 'bis'])->each($closure); // Arrayy[':foo:', 'bar' => ':bis:']
 </code>
 
 **Parameters:**
-- `\Closure $closure`
+- `Closure $closure`
 
 **Return:**
 - `static <p>(Immutable)</p>`
 
 --------
 
-## end(): false|mixed
+## `end(): false|mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sets the internal iterator to the last element in the array and returns this element.
 
@@ -1657,7 +1683,7 @@ __nothing__
 
 --------
 
-## exchangeArray(array|mixed|static $data): array
+## `exchangeArray(array|mixed|static $data): array`
 <a href="#voku-php-readme-class-methods">↑</a>
 Exchange the array for another one.
 
@@ -1669,7 +1695,7 @@ Exchange the array for another one.
 
 --------
 
-## exists(\Closure $closure): bool
+## `exists(Closure $closure): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if a value is in the current array using a closure.
 
@@ -1681,14 +1707,14 @@ a(['foo', 2 => 'two'])->exists($callable); // true
 </code>
 
 **Parameters:**
-- `\Closure $closure`
+- `Closure $closure`
 
 **Return:**
 - `bool <p>Returns true if the given value is found, false otherwise.</p>`
 
 --------
 
-## fillWithDefaults(int $num, mixed $default): static
+## `fillWithDefaults(int $num, mixed $default): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Fill the array until "$num" with "$default" values.
 
@@ -1705,7 +1731,7 @@ a(['bar'])->fillWithDefaults(3, 'foo'); // Arrayy['bar', 'foo', 'foo']
 
 --------
 
-## filter(\Closure|null $closure, int $flag): static
+## `filter(Closure|null $closure, int $flag): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Find all items in an array that pass the truth test.
 
@@ -1717,7 +1743,7 @@ a([1, 2, 3, 4])->filter($closure); // Arrayy[0 => 1, 2 => 3]
 </code>
 
 **Parameters:**
-- `\Closure|null $closure [optional] <p> The callback function to use </p> <p> If no callback is supplied, all entries of input equal to false (see converting to boolean) will be removed. </p>`
+- `Closure|null $closure [optional] <p> The callback function to use </p> <p> If no callback is supplied, all entries of input equal to false (see converting to boolean) will be removed. </p>`
 - `int $flag [optional] <p> Flag determining what arguments are sent to <i>callback</i>: </p> <ul> <li> <b>ARRAY_FILTER_USE_KEY</b> (1) - pass key as the only argument to <i>callback</i> instead of the value </li> <li> <b>ARRAY_FILTER_USE_BOTH</b> (2) - pass both value and key as arguments to <i>callback</i> instead of the value </li> </ul>`
 
 **Return:**
@@ -1725,7 +1751,7 @@ a([1, 2, 3, 4])->filter($closure); // Arrayy[0 => 1, 2 => 3]
 
 --------
 
-## filterBy(string $property, mixed $value, string|null $comparisonOp): static
+## `filterBy(string $property, mixed $value, string|null $comparisonOp): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Filters an array of objects (or a numeric array of associative arrays) based on the value of a particular
 property within that.
@@ -1740,7 +1766,7 @@ property within that.
 
 --------
 
-## find(\Closure(\T, \TKey): bool $closure): false|\T
+## `find(Closure(T, TKey): bool $closure): false|T`
 <a href="#voku-php-readme-class-methods">↑</a>
 Find the first item in an array that passes the truth test, otherwise return false.
 
@@ -1753,14 +1779,14 @@ a(['foo', 'bar', 'lall'])->find($closure); // 'foo'
 </code>
 
 **Parameters:**
-- `\Closure(\T, \TKey): bool $closure`
+- `Closure(T, TKey): bool $closure`
 
 **Return:**
-- `false|\T <p>Return false if we did not find the value.</p>`
+- `false|T <p>Return false if we did not find the value.</p>`
 
 --------
 
-## findBy(string $property, mixed $value, string $comparisonOp): static
+## `findBy(string $property, mixed $value, string $comparisonOp): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 find by ...
 
@@ -1782,7 +1808,7 @@ a($array)->filterBy('name', 'foo'); // Arrayy[0 => ['id' => 123, 'name' => 'foo'
 
 --------
 
-## findKey(\Closure(\T, \TKey): bool $closure): false|\TKey
+## `findKey(Closure(T, TKey): bool $closure): false|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 Find the key of the first item in an array that passes the truth test, otherwise return false.
 
@@ -1795,14 +1821,14 @@ a(['foo', 'bar', 'lall'])->findKey($closure); // 0
 </code>
 
 **Parameters:**
-- `\Closure(\T, \TKey): bool $closure`
+- `Closure(T, TKey): bool $closure`
 
 **Return:**
-- `false|\TKey <p>Return false if we did not find the key.</p>`
+- `false|TKey <p>Return false if we did not find the key.</p>`
 
 --------
 
-## first(): null|\T|self<array-key, mixed, array<array-key, mixed>>
+## `first(): null|T|self<array-key, mixed, array<array-key, mixed>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the first value from the current array.
 
@@ -1814,11 +1840,11 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->first(); // 'foo'
 __nothing__
 
 **Return:**
-- `null|\T|self<array-key, mixed, array<array-key, mixed>> <p>Return null if there wasn't a element.</p>`
+- `null|T|self<array-key, mixed, array<array-key, mixed>> <p>Return null if there wasn't a element.</p>`
 
 --------
 
-## firstKey(): null|\TKey
+## `firstKey(): null|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the first key from the current array.
 
@@ -1826,11 +1852,11 @@ Get the first key from the current array.
 __nothing__
 
 **Return:**
-- `null|\TKey <p>Return null if there wasn't a element.</p>`
+- `null|TKey <p>Return null if there wasn't a element.</p>`
 
 --------
 
-## firstsImmutable(int|null $number): static
+## `firstsImmutable(int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the first value(s) from the current array.
 
@@ -1848,7 +1874,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->firstsImmutable(2); // Arrayy[0 => 'fo
 
 --------
 
-## firstsKeys(int|null $number): static
+## `firstsKeys(int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the first value(s) from the current array.
 
@@ -1862,7 +1888,7 @@ And will return an empty array if there was no first entry.
 
 --------
 
-## firstsMutable(int|null $number): $this
+## `firstsMutable(int|null $number): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get and remove the first value(s) from the current array.
 
@@ -1880,7 +1906,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->firstsMutable(); // 'foo'
 
 --------
 
-## flatten(string $delimiter, string $prepend, array|null $items): array
+## `flatten(string $delimiter, string $prepend, array|null $items): array`
 <a href="#voku-php-readme-class-methods">↑</a>
 Flatten an array with the given character as a key delimiter.
 
@@ -1901,7 +1927,7 @@ $flatten['foo.bar.0']; // 'baz'
 
 --------
 
-## flip(): static
+## `flip(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Exchanges all keys with their associated values in an array.
 
@@ -1917,7 +1943,7 @@ __nothing__
 
 --------
 
-## get(int|string $key, mixed $fallback, array|null $array, bool $useByReference): mixed|static
+## `get(int|string $key, mixed $fallback, array|null $array, bool $useByReference): mixed|static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a value from an array (optional using dot-notation).
 
@@ -1944,7 +1970,7 @@ $arrayy['user.firstname']; // Lars
 
 --------
 
-## getAll(): array<\TKey, \T>
+## `getAll(): array<TKey, T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->toArray()"
 
@@ -1952,11 +1978,11 @@ alias: for "Arrayy->toArray()"
 __nothing__
 
 **Return:**
-- `array<\TKey, \T>`
+- `array<TKey, T>`
 
 --------
 
-## getArray(bool $convertAllArrayyElements, bool $preserveKeys): array<array-key, \T>|array<\TKey, \T>
+## `getArray(bool $convertAllArrayyElements, bool $preserveKeys): array<array-key, T>|array<TKey, T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object.
 
@@ -1967,11 +1993,11 @@ alias for "toArray()"
 - `bool $preserveKeys <p> e.g.: A generator maybe return the same key more than once, so maybe you will ignore the keys. </p>`
 
 **Return:**
-- `array<array-key, \T>|array<\TKey, \T>`
+- `array<array-key, T>|array<TKey, T>`
 
 --------
 
-## getArrayCopy(): array
+## `getArrayCopy(): array`
 <a href="#voku-php-readme-class-methods">↑</a>
 Creates a copy of the ArrayyObject.
 
@@ -1983,7 +2009,7 @@ __nothing__
 
 --------
 
-## getBackwardsGenerator(): Generator<\TKey, \T|self<array-key, mixed, array<array-key, mixed>>>
+## `getBackwardsGenerator(): Generator<TKey, T|self<array-key, mixed, array<array-key, mixed>>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as generator.
 
@@ -1991,11 +2017,11 @@ Get the current array from the "Arrayy"-object as generator.
 __nothing__
 
 **Return:**
-- `Generator<\TKey, \T|self<array-key, mixed, array<array-key, mixed>>>`
+- `Generator<TKey, T|self<array-key, mixed, array<array-key, mixed>>>`
 
 --------
 
-## getColumn(int|string|null $columnKey, int|string|null $indexKey): static
+## `getColumn(int|string|null $columnKey, int|string|null $indexKey): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Returns the values from a single column of the input array, identified by
 the $columnKey, can be used to extract data-columns from multi-arrays.
@@ -2016,7 +2042,7 @@ INFO: Optionally, you may provide an $indexKey to index the values in the return
 
 --------
 
-## getFlags(): 
+## `getFlags()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -2028,7 +2054,7 @@ __nothing__
 
 --------
 
-## getGenerator(): Generator<mixed, \T>|\Generator<\TKey, \T>
+## `getGenerator(): Generator<mixed, T>|Generator<TKey, T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as generator.
 
@@ -2036,11 +2062,11 @@ Get the current array from the "Arrayy"-object as generator.
 __nothing__
 
 **Return:**
-- `Generator<mixed, \T>|\Generator<\TKey, \T>`
+- `Generator<mixed, T>|Generator<TKey, T>`
 
 --------
 
-## getGeneratorByReference(): Generator
+## `getGeneratorByReference(): Generator`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as generator by reference.
 
@@ -2052,7 +2078,7 @@ __nothing__
 
 --------
 
-## getIterator(): Iterator<\TKey, \T|self<array-key, mixed, array<array-key, mixed>>>
+## `getIterator(): Iterator<TKey, T|self<array-key, mixed, array<array-key, mixed>>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Returns a new iterator, thus implementing the \Iterator interface.
 
@@ -2064,11 +2090,11 @@ a(['foo', 'bar'])->getIterator(); // ArrayyIterator['foo', 'bar']
 __nothing__
 
 **Return:**
-- `Iterator<\TKey, \T|self<array-key, mixed, array<array-key, mixed>>>`
+- `Iterator<TKey, T|self<array-key, mixed, array<array-key, mixed>>> <p>An iterator for the values in the array.</p>`
 
 --------
 
-## getIteratorClass(): string
+## `getIteratorClass(): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Gets the iterator classname for the ArrayObject.
 
@@ -2080,7 +2106,7 @@ __nothing__
 
 --------
 
-## getKeys(): static
+## `getKeys(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->keys()"
 
@@ -2092,7 +2118,7 @@ __nothing__
 
 --------
 
-## getList(bool $convertAllArrayyElements): list<\T>
+## `getList(bool $convertAllArrayyElements): list<T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as list.
 
@@ -2102,11 +2128,11 @@ alias for "toList()"
 - `bool $convertAllArrayyElements <p> Convert all Child-"Arrayy" objects also to arrays. </p>`
 
 **Return:**
-- `list<\T>`
+- `list<T>`
 
 --------
 
-## getObject(): stdClass
+## `getObject(): stdClass`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as object.
 
@@ -2118,7 +2144,7 @@ __nothing__
 
 --------
 
-## getPhpDocPropertiesFromClass(): array<array-key, \TypeCheckInterface>|\TypeCheckArray<array-key, \TypeCheckInterface>
+## `getPhpDocPropertiesFromClass(): array<array-key, TypeCheckInterface>|TypeCheckArray<array-key, TypeCheckInterface>`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -2126,11 +2152,11 @@ __nothing__
 __nothing__
 
 **Return:**
-- `array<array-key, \TypeCheckInterface>|\TypeCheckArray<array-key, \TypeCheckInterface>`
+- `array<array-key, TypeCheckInterface>|TypeCheckArray<array-key, TypeCheckInterface>`
 
 --------
 
-## getRandom(): static
+## `getRandom(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->randomImmutable()"
 
@@ -2142,7 +2168,7 @@ __nothing__
 
 --------
 
-## getRandomKey(): null|\TKey
+## `getRandomKey(): null|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->randomKey()"
 
@@ -2150,11 +2176,11 @@ alias: for "Arrayy->randomKey()"
 __nothing__
 
 **Return:**
-- `null|\TKey <p>Get a key/index or null if there wasn't a key/index.</p>`
+- `null|TKey <p>Get a key/index or null if there wasn't a key/index.</p>`
 
 --------
 
-## getRandomKeys(int $number): static
+## `getRandomKeys(int $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->randomKeys()"
 
@@ -2166,7 +2192,7 @@ alias: for "Arrayy->randomKeys()"
 
 --------
 
-## getRandomValue(): null|\T|self<array-key, mixed, array<array-key, mixed>>
+## `getRandomValue(): null|T|self<array-key, mixed, array<array-key, mixed>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->randomValue()"
 
@@ -2174,11 +2200,11 @@ alias: for "Arrayy->randomValue()"
 __nothing__
 
 **Return:**
-- `null|\T|self<array-key, mixed, array<array-key, mixed>> <p>Get a random value or null if there wasn't a value.</p>`
+- `null|T|self<array-key, mixed, array<array-key, mixed>> <p>Get a random value or null if there wasn't a value.</p>`
 
 --------
 
-## getRandomValues(int $number): static
+## `getRandomValues(int $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->randomValues()"
 
@@ -2190,7 +2216,7 @@ alias: for "Arrayy->randomValues()"
 
 --------
 
-## getValues(): static
+## `getValues(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Gets all values.
 
@@ -2202,7 +2228,7 @@ __nothing__
 
 --------
 
-## getValuesYield(): Generator<\TKey, \T>
+## `getValuesYield(): Generator<TKey, T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Gets all values via Generator.
 
@@ -2210,11 +2236,11 @@ Gets all values via Generator.
 __nothing__
 
 **Return:**
-- `Generator<\TKey, \T>`
+- `Generator<TKey, T> <p>The values of all elements in this array, in the order they appear in the array as Generator.</p>`
 
 --------
 
-## group(callable|int|string $grouper, bool $saveKeys): static
+## `group(callable|int|string $grouper, bool $saveKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Group values from a array according to the results of a closure.
 
@@ -2227,7 +2253,7 @@ Group values from a array according to the results of a closure.
 
 --------
 
-## has(mixed $key): bool
+## `has(mixed $key): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if an array has a given key.
 
@@ -2239,7 +2265,7 @@ Check if an array has a given key.
 
 --------
 
-## hasValue(mixed $value): bool
+## `hasValue(mixed $value): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if an array has a given value.
 
@@ -2253,7 +2279,7 @@ INFO: If you need to search recursive please use ```contains($value, true)```.
 
 --------
 
-## implode(string $glue, string $prefix): string
+## `implode(string $glue, string $prefix): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Implodes the values of this array.
 
@@ -2270,7 +2296,7 @@ a([0 => -9, 1, 2])->implode('|'); // '-9|1|2'
 
 --------
 
-## implodeKeys(string $glue): string
+## `implodeKeys(string $glue): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Implodes the keys of this array.
 
@@ -2282,7 +2308,7 @@ Implodes the keys of this array.
 
 --------
 
-## indexBy(int|string $key): static
+## `indexBy(int|string $key): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Given a list and an iterate-function that returns
 a key for each element in the list (or a property name),
@@ -2296,7 +2322,7 @@ returns an object with an index of each item.
 
 --------
 
-## indexOf(mixed $value): TKey|false
+## `indexOf(mixed $value): TKey|false`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->searchIndex()"
 
@@ -2308,7 +2334,7 @@ alias: for "Arrayy->searchIndex()"
 
 --------
 
-## initial(int $to): static
+## `initial(int $to): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get everything but the last..$to items.
 
@@ -2324,7 +2350,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->initial(2); // Arrayy[0 => 'foo']
 
 --------
 
-## intersection(array $search, bool $keepKeys): static
+## `intersection(array $search, bool $keepKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return an array with all elements found in input array.
 
@@ -2341,7 +2367,7 @@ a(['foo', 'bar'])->intersection(['bar', 'baz']); // Arrayy['bar']
 
 --------
 
-## intersectionMulti(array $array): static
+## `intersectionMulti(array ...$array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return an array with all elements found in input array.
 
@@ -2353,7 +2379,7 @@ Return an array with all elements found in input array.
 
 --------
 
-## intersects(array $search): bool
+## `intersects(array $search): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return a boolean flag which indicates whether the two input arrays have any common elements.
 
@@ -2369,7 +2395,7 @@ a(['foo', 'bar'])->intersects(['föö', 'bär']); // false
 
 --------
 
-## invoke(callable $callable, mixed $arguments): static
+## `invoke(callable $callable, mixed $arguments): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Invoke a function on all of an array's values.
 
@@ -2382,7 +2408,7 @@ Invoke a function on all of an array's values.
 
 --------
 
-## isAssoc(bool $recursive): bool
+## `isAssoc(bool $recursive): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check whether array is associative or not.
 
@@ -2398,7 +2424,7 @@ a(['foo' => 'bar', 2, 3])->isAssoc(); // true
 
 --------
 
-## isEmpty(int|int[]|string|string[]|null $keys): bool
+## `isEmpty(int|int[]|string|string[]|null $keys): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if a given key or keys are empty.
 
@@ -2410,7 +2436,7 @@ Check if a given key or keys are empty.
 
 --------
 
-## isEqual(array $array): bool
+## `isEqual(array $array): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if the current array is equal to the given "$array" or not.
 
@@ -2426,7 +2452,7 @@ a(['💩'])->isEqual(['💩']); // true
 
 --------
 
-## isMultiArray(): bool
+## `isMultiArray(): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if the current array is a multi-array.
 
@@ -2442,7 +2468,7 @@ __nothing__
 
 --------
 
-## isNumeric(): bool
+## `isNumeric(): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check whether array is numeric or not.
 
@@ -2454,7 +2480,7 @@ __nothing__
 
 --------
 
-## isSequential(bool $recursive): bool
+## `isSequential(bool $recursive): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if the current array is sequential [0, 1, 2, 3, 4, 5 ...] or not.
 
@@ -2472,7 +2498,7 @@ INFO: If the array is empty we count it as non-sequential.
 
 --------
 
-## jsonSerialize(): array
+## `jsonSerialize(): array`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -2484,7 +2510,7 @@ __nothing__
 
 --------
 
-## key(): int|string|null
+## `key(): int|string|null`
 <a href="#voku-php-readme-class-methods">↑</a>
 Gets the key/index of the element at the current internal iterator position.
 
@@ -2496,7 +2522,7 @@ __nothing__
 
 --------
 
-## keyExists(int|string $key): bool
+## `keyExists(int|string $key): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Checks if the given key exists in the provided array.
 
@@ -2511,7 +2537,7 @@ then you need to use "Arrayy->offsetExists()".
 
 --------
 
-## keys(bool $recursive, mixed|null $search_values, bool $strict): static
+## `keys(bool $recursive, mixed|null $search_values, bool $strict): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get all keys from the current array.
 
@@ -2529,7 +2555,7 @@ a([1 => 'foo', 2 => 'foo2', 3 => 'bar'])->keys(); // Arrayy[1, 2, 3]
 
 --------
 
-## krsort(int $sort_flags): $this
+## `krsort(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array by key in reverse order.
 
@@ -2541,7 +2567,7 @@ Sort an array by key in reverse order.
 
 --------
 
-## krsortImmutable(int $sort_flags): $this
+## `krsortImmutable(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array by key in reverse order.
 
@@ -2553,7 +2579,7 @@ Sort an array by key in reverse order.
 
 --------
 
-## ksort(int $sort_flags): $this
+## `ksort(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by key.
 
@@ -2565,7 +2591,7 @@ Sort the entries by key.
 
 --------
 
-## ksortImmutable(int $sort_flags): $this
+## `ksortImmutable(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by key.
 
@@ -2577,7 +2603,7 @@ Sort the entries by key.
 
 --------
 
-## last(): null|\T|self<array-key, mixed, array<array-key, mixed>>
+## `last(): null|T|self<array-key, mixed, array<array-key, mixed>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the last value from the current array.
 
@@ -2589,11 +2615,11 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->last(); // 'lall'
 __nothing__
 
 **Return:**
-- `null|\T|self<array-key, mixed, array<array-key, mixed>> <p>Return null if there wasn't a element.</p>`
+- `null|T|self<array-key, mixed, array<array-key, mixed>> <p>Return null if there wasn't a element.</p>`
 
 --------
 
-## lastKey(): null|\TKey
+## `lastKey(): null|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the last key from the current array.
 
@@ -2601,11 +2627,11 @@ Get the last key from the current array.
 __nothing__
 
 **Return:**
-- `null|\TKey <p>Return null if there wasn't a element.</p>`
+- `null|TKey <p>Return null if there wasn't a element.</p>`
 
 --------
 
-## lastsImmutable(int|null $number): static
+## `lastsImmutable(int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the last value(s) from the current array.
 
@@ -2621,7 +2647,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->lasts(2); // Arrayy[0 => 'bar', 1 => '
 
 --------
 
-## lastsMutable(int|null $number): $this
+## `lastsMutable(int|null $number): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the last value(s) from the current array.
 
@@ -2637,7 +2663,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->lasts(2); // Arrayy[0 => 'bar', 1 => '
 
 --------
 
-## length(int $mode): int
+## `length(int $mode): int`
 <a href="#voku-php-readme-class-methods">↑</a>
 Count the values from the current array.
 
@@ -2651,7 +2677,7 @@ alias: for "Arrayy->count()"
 
 --------
 
-## map(callable $callable, bool $useKeyAsSecondParameter, mixed $arguments): static
+## `map(callable $callable, bool $useKeyAsSecondParameter, mixed ...$arguments): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Apply the given function to the every element of the array,
 collecting the results.
@@ -2670,7 +2696,7 @@ a(['foo', 'Foo'])->map('mb_strtoupper'); // Arrayy['FOO', 'FOO']
 
 --------
 
-## matches(\Closure $closure): bool
+## `matches(Closure $closure): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if all items in current array match a truth test.
 
@@ -2682,14 +2708,14 @@ a([2, 4, 8])->matches($closure); // true
 </code>
 
 **Parameters:**
-- `\Closure $closure`
+- `Closure $closure`
 
 **Return:**
 - `bool`
 
 --------
 
-## matchesAny(\Closure $closure): bool
+## `matchesAny(Closure $closure): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Check if any item in the current array matches a truth test.
 
@@ -2701,14 +2727,14 @@ a([1, 4, 7])->matches($closure); // true
 </code>
 
 **Parameters:**
-- `\Closure $closure`
+- `Closure $closure`
 
 **Return:**
 - `bool`
 
 --------
 
-## max(): false|float|int|string
+## `max(): false|float|int|string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the max value from an array.
 
@@ -2724,7 +2750,7 @@ __nothing__
 
 --------
 
-## mergeAppendKeepIndex(array $array, bool $recursive): static
+## `mergeAppendKeepIndex(array $array, bool $recursive): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Merge the new $array into the current array.
 
@@ -2749,7 +2775,7 @@ a($array1)->mergeAppendKeepIndex($array2); // Arrayy[0 => 'foo', 1 => 'bar2']
 
 --------
 
-## mergeAppendNewIndex(array $array, bool $recursive): static
+## `mergeAppendNewIndex(array $array, bool $recursive): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Merge the new $array into the current array.
 
@@ -2775,7 +2801,7 @@ a($array1)->mergeAppendNewIndex($array2); // Arrayy[0 => 'one', 1 => 'foo', 2 =>
 
 --------
 
-## mergePrependKeepIndex(array $array, bool $recursive): static
+## `mergePrependKeepIndex(array $array, bool $recursive): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Merge the the current array into the $array.
 
@@ -2800,7 +2826,7 @@ a($array1)->mergePrependKeepIndex($array2); // Arrayy[0 => 'one', 1 => 'foo']
 
 --------
 
-## mergePrependNewIndex(array $array, bool $recursive): static
+## `mergePrependNewIndex(array $array, bool $recursive): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Merge the current array into the new $array.
 
@@ -2826,7 +2852,7 @@ a($array1)->mergePrependNewIndex($array2); // Arrayy[0 => 'foo', 1 => 'bar2', 2 
 
 --------
 
-## static meta(): ArrayyMeta|mixed|static
+## `static meta(): ArrayyMeta|mixed|static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return a meta object with property names from phpdoc array-shape annotations,
 `@property` tags, and native declared properties.
@@ -2839,7 +2865,7 @@ __nothing__
 
 --------
 
-## min(): false|mixed
+## `min(): false|mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the min value from an array.
 
@@ -2855,7 +2881,7 @@ __nothing__
 
 --------
 
-## mostUsedValue(): mixed|null
+## `mostUsedValue(): mixed|null`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the most used value from the array.
 
@@ -2867,7 +2893,7 @@ __nothing__
 
 --------
 
-## mostUsedValues(int|null $number): static
+## `mostUsedValues(int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the most used value from the array.
 
@@ -2879,7 +2905,7 @@ Get the most used value from the array.
 
 --------
 
-## moveElement(int|string $from, int $to): static
+## `moveElement(int|string $from, int $to): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Move an array element to a new index.
 
@@ -2897,7 +2923,7 @@ $newArr2 = $arr2->moveElement('D', 1); // Arrayy['A' => 'a', 'D' => 'd', 'B' => 
 
 --------
 
-## moveElementToFirstPlace(int|string $key): static
+## `moveElementToFirstPlace(int|string $key): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Move an array element to the first place.
 
@@ -2912,7 +2938,7 @@ loss the keys of an indexed array.
 
 --------
 
-## moveElementToLastPlace(int|string $key): static
+## `moveElementToLastPlace(int|string $key): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Move an array element to the last place.
 
@@ -2927,7 +2953,7 @@ loss the keys of an indexed array.
 
 --------
 
-## natcasesort(): $this
+## `natcasesort(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array using a case insensitive "natural order" algorithm.
 
@@ -2939,7 +2965,7 @@ __nothing__
 
 --------
 
-## natcasesortImmutable(): $this
+## `natcasesortImmutable(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array using a case insensitive "natural order" algorithm.
 
@@ -2951,7 +2977,7 @@ __nothing__
 
 --------
 
-## natsort(): $this
+## `natsort(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort entries using a "natural order" algorithm.
 
@@ -2963,7 +2989,7 @@ __nothing__
 
 --------
 
-## natsortImmutable(): $this
+## `natsortImmutable(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort entries using a "natural order" algorithm.
 
@@ -2975,7 +3001,7 @@ __nothing__
 
 --------
 
-## next(): false|mixed
+## `next(): false|mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Moves the internal iterator position to the next element and returns this element.
 
@@ -2987,7 +3013,7 @@ __nothing__
 
 --------
 
-## nth(int $step, int $offset): static
+## `nth(int $step, int $offset): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the next nth keys and values from the array.
 
@@ -3000,7 +3026,7 @@ Get the next nth keys and values from the array.
 
 --------
 
-## offsetExists(bool|int|string $offset): bool
+## `offsetExists(bool|int|string $offset): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Whether or not an offset exists.
 
@@ -3012,7 +3038,7 @@ Whether or not an offset exists.
 
 --------
 
-## offsetGet(int|string $offset): mixed
+## `offsetGet(int|string $offset): mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Returns the value at specified offset.
 
@@ -3024,7 +3050,7 @@ Returns the value at specified offset.
 
 --------
 
-## offsetSet(int|string|null $offset, mixed $value): void
+## `offsetSet(int|string|null $offset, mixed $value): void`
 <a href="#voku-php-readme-class-methods">↑</a>
 Assigns a value to the specified offset + check the type.
 
@@ -3037,7 +3063,7 @@ Assigns a value to the specified offset + check the type.
 
 --------
 
-## offsetUnset(int|string $offset): void
+## `offsetUnset(int|string $offset): void`
 <a href="#voku-php-readme-class-methods">↑</a>
 Unset an offset.
 
@@ -3049,7 +3075,7 @@ Unset an offset.
 
 --------
 
-## only(int[]|string[] $keys): static
+## `only(int[]|string[] $keys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a subset of the items from the given array.
 
@@ -3061,7 +3087,7 @@ Get a subset of the items from the given array.
 
 --------
 
-## pad(int $size, mixed $value): static
+## `pad(int $size, mixed $value): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pad array to the specified size with a given value.
 
@@ -3074,21 +3100,21 @@ Pad array to the specified size with a given value.
 
 --------
 
-## partition(\Closure $closure): array<int, static>
+## `partition(Closure $closure): array<int, static>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Partitions this array in two array according to a predicate.
 
 Keys are preserved in the resulting array.
 
 **Parameters:**
-- `\Closure $closure <p>The predicate on which to partition.</p>`
+- `Closure $closure <p>The predicate on which to partition.</p>`
 
 **Return:**
 - `array<int, static> <p>An array with two elements. The first element contains the array of elements where the predicate returned TRUE, the second element contains the array of elements where the predicate returned FALSE.</p>`
 
 --------
 
-## pop(): null|\T
+## `pop(): null|T`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pop a specified value off the end of the current array.
 
@@ -3096,11 +3122,11 @@ Pop a specified value off the end of the current array.
 __nothing__
 
 **Return:**
-- `null|\T <p>(Mutable) The popped element from the current array or null if the array is e.g. empty.</p>`
+- `null|T <p>(Mutable) The popped element from the current array or null if the array is e.g. empty.</p>`
 
 --------
 
-## prepend(mixed $value, mixed $key): $this
+## `prepend(mixed $value, mixed $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Prepend a (key) + value to the current array.
 
@@ -3117,7 +3143,7 @@ a(['fòô' => 'bàř'])->prepend('foo'); // Arrayy[0 => 'foo', 'fòô' => 'bàř
 
 --------
 
-## prependImmutable(mixed $value, mixed $key): $this
+## `prependImmutable(mixed $value, mixed $key): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Prepend a (key) + value to the current array. Without a key, integer keys are counted again
 from the element on that already has key 0. An element with the given key is replaced.
@@ -3135,7 +3161,7 @@ a(['fòô' => 'bàř'])->prependImmutable('foo')->getArray(); // [0 => 'foo', 'f
 
 --------
 
-## prependToEachKey(float|int|string $suffix): static
+## `prependToEachKey(float|int|string $suffix): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Add a suffix to each key.
 
@@ -3147,7 +3173,7 @@ Add a suffix to each key.
 
 --------
 
-## prependToEachValue(float|int|string $suffix): static
+## `prependToEachValue(float|int|string $suffix): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Add a suffix to each value.
 
@@ -3159,7 +3185,7 @@ Add a suffix to each value.
 
 --------
 
-## pull(int|int[]|string|string[]|null $keyOrKeys, mixed $fallback): mixed
+## `pull(int|int[]|string|string[]|null $keyOrKeys, mixed $fallback): mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return the value of a given key and
 delete the key.
@@ -3173,7 +3199,7 @@ delete the key.
 
 --------
 
-## push(mixed $args): $this
+## `push(mixed ...$args): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Push one or more values onto the end of array at once.
 
@@ -3185,7 +3211,7 @@ Push one or more values onto the end of array at once.
 
 --------
 
-## randomImmutable(int|null $number): static
+## `randomImmutable(int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a random value from the current array.
 
@@ -3201,7 +3227,7 @@ a([1, 2, 3, 4])->randomImmutable(2); // e.g.: Arrayy[1, 4]
 
 --------
 
-## randomKey(): null|\TKey
+## `randomKey(): null|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pick a random key/index from the keys of this array.
 
@@ -3214,11 +3240,11 @@ $arrayy->randomKey(); // e.g. 2
 __nothing__
 
 **Return:**
-- `null|\TKey <p>Get a key/index or null if there wasn't a key/index.</p>`
+- `null|TKey <p>Get a key/index or null if there wasn't a key/index.</p>`
 
 --------
 
-## randomKeys(int $number): static
+## `randomKeys(int $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pick a given number of random keys/indexes out of this array.
 
@@ -3234,7 +3260,7 @@ a([1 => 'one', 2 => 'two'])->randomKeys(); // e.g. Arrayy[1, 2]
 
 --------
 
-## randomMutable(int|null $number): $this
+## `randomMutable(int|null $number): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a random value from the current array.
 
@@ -3250,7 +3276,7 @@ a([1, 2, 3, 4])->randomMutable(2); // e.g.: Arrayy[1, 4]
 
 --------
 
-## randomValue(): null|\T|self<array-key, mixed, array<array-key, mixed>>
+## `randomValue(): null|T|self<array-key, mixed, array<array-key, mixed>>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pick a random value from the values of this array.
 
@@ -3262,11 +3288,11 @@ a([1 => 'one', 2 => 'two'])->randomValue(); // e.g. 'one'
 __nothing__
 
 **Return:**
-- `null|\T|self<array-key, mixed, array<array-key, mixed>> <p>Get a random value or null if there wasn't a value.</p>`
+- `null|T|self<array-key, mixed, array<array-key, mixed>> <p>Get a random value or null if there wasn't a value.</p>`
 
 --------
 
-## randomValues(int $number): static
+## `randomValues(int $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Pick a given number of random values out of this array.
 
@@ -3282,7 +3308,7 @@ a([1 => 'one', 2 => 'two'])->randomValues(); // e.g. Arrayy['one', 'two']
 
 --------
 
-## randomWeighted(array $array, int|null $number): static
+## `randomWeighted(array $array, int|null $number): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a random value from an array, with the ability to skew the results.
 
@@ -3299,7 +3325,7 @@ a([0 => 3, 1 => 4])->randomWeighted([1 => 4]); // e.g.: Arrayy[4] (has a 66% cha
 
 --------
 
-## reduce(callable $callable, mixed $initial): static
+## `reduce(callable $callable, mixed $initial): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Reduce the current array via callable e.g. anonymous-function and return the end result.
 
@@ -3321,7 +3347,7 @@ a([1, 2, 3, 4])->reduce(
 
 --------
 
-## reduce_dimension(bool $unique): static
+## `reduce_dimension(bool $unique): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -3333,7 +3359,7 @@ a([1, 2, 3, 4])->reduce(
 
 --------
 
-## reindex(): $this
+## `reindex(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create a numerically re-indexed Arrayy object.
 
@@ -3349,7 +3375,7 @@ __nothing__
 
 --------
 
-## reject(\Closure(\T, \TKey): bool $closure): static
+## `reject(Closure(T, TKey): bool $closure): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return all items that fail the truth test.
 
@@ -3361,14 +3387,14 @@ a([1, 2, 3, 4])->reject($closure); // Arrayy[1 => 2, 3 => 4]
 </code>
 
 **Parameters:**
-- `\Closure(\T, \TKey): bool $closure`
+- `Closure(T, TKey): bool $closure`
 
 **Return:**
 - `static <p>(Immutable)</p>`
 
 --------
 
-## remove(mixed $key): static
+## `remove(mixed $key): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Remove a value from the current array (optional using dot-notation).
 
@@ -3384,7 +3410,7 @@ a([1 => 'bar', 'foo' => 'foo'])->remove(1); // Arrayy['foo' => 'foo']
 
 --------
 
-## removeElement(mixed $element): static
+## `removeElement(mixed $element): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->removeValue()"
 
@@ -3396,7 +3422,7 @@ alias: for "Arrayy->removeValue()"
 
 --------
 
-## removeFirst(): static
+## `removeFirst(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Remove the first value from the current array.
 
@@ -3412,7 +3438,7 @@ __nothing__
 
 --------
 
-## removeLast(): static
+## `removeLast(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Remove the last value from the current array.
 
@@ -3428,7 +3454,7 @@ __nothing__
 
 --------
 
-## removeValue(mixed $value): static
+## `removeValue(mixed $value): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Removes a particular value from an array (numeric or associative).
 
@@ -3444,7 +3470,7 @@ a([1 => 'bar', 'foo' => 'foo'])->removeValue('foo'); // Arrayy[1 => 'bar']
 
 --------
 
-## repeat(int $times): static
+## `repeat(int $times): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Generate array of repeated arrays.
 
@@ -3456,7 +3482,7 @@ Generate array of repeated arrays.
 
 --------
 
-## replace(mixed $oldKey, mixed $newKey, mixed $newValue): static
+## `replace(mixed $oldKey, mixed $newKey, mixed $newValue): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Replace a key with a new key/value pair.
 
@@ -3475,7 +3501,7 @@ $arrayy->replace(2, 'notfoo', 'notbar'); // Arrayy[1 => 'foo', 'notfoo' => 'notb
 
 --------
 
-## replaceAllKeys(int[]|string[] $keys): static
+## `replaceAllKeys(int[]|string[] $keys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an array using the current array as values and the other array as keys.
 
@@ -3502,7 +3528,7 @@ $arrayy->replaceAllKeys($secondArray); // Arrayy[1 => "one", 'one' => "two", 2 =
 
 --------
 
-## replaceAllValues(array $array): static
+## `replaceAllValues(array $array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Create an array using the current array as keys and the other array as values.
 
@@ -3529,7 +3555,7 @@ $arrayy->replaceAllValues($secondArray); // Arrayy['one' => 1, 'two' => 'one', '
 
 --------
 
-## replaceKeys(array $keys): static
+## `replaceKeys(array $keys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Replace the keys in an array with another set.
 
@@ -3545,7 +3571,7 @@ a([1 => 'bar', 'foo' => 'foo'])->replaceKeys([1 => 2, 'foo' => 'replaced']); // 
 
 --------
 
-## replaceOneValue(mixed $search, mixed $replacement): static
+## `replaceOneValue(mixed $search, mixed $replacement): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Replace the first matched value in an array.
 
@@ -3563,7 +3589,7 @@ a($testArray)->replaceOneValue('foo', 'replaced'); // Arrayy['bar', 'foo' => 're
 
 --------
 
-## replaceValues(string $search, string $replacement): static
+## `replaceValues(string $search, string $replacement): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Replace values in the current array.
 
@@ -3581,7 +3607,7 @@ a($testArray)->replaceValues('foo', 'replaced'); // Arrayy['bar', 'foo' => 'repl
 
 --------
 
-## rest(int $from): static
+## `rest(int $from): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the last elements from index $from until the end of this array.
 
@@ -3597,7 +3623,7 @@ a([2 => 'foo', 3 => 'bar', 4 => 'lall'])->rest(2); // Arrayy[0 => 'lall']
 
 --------
 
-## reverse(): $this
+## `reverse(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return the array in the reverse order.
 
@@ -3613,7 +3639,7 @@ __nothing__
 
 --------
 
-## reverseKeepIndex(): $this
+## `reverseKeepIndex(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return the array with keys in the reverse order.
 
@@ -3629,7 +3655,7 @@ __nothing__
 
 --------
 
-## rsort(int $sort_flags): $this
+## `rsort(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array in reverse order.
 
@@ -3641,7 +3667,7 @@ Sort an array in reverse order.
 
 --------
 
-## rsortImmutable(int $sort_flags): $this
+## `rsortImmutable(int $sort_flags): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort an array in reverse order.
 
@@ -3653,7 +3679,7 @@ Sort an array in reverse order.
 
 --------
 
-## searchIndex(mixed $value): false|\TKey
+## `searchIndex(mixed $value): false|TKey`
 <a href="#voku-php-readme-class-methods">↑</a>
 Search for the first index of the current array via $value.
 
@@ -3665,11 +3691,11 @@ a(['fòô' => 'bàř', 'lall' => 'bàř'])->searchIndex('bàř'); // Arrayy[0 =>
 - `mixed $value`
 
 **Return:**
-- `false|\TKey <p>Will return <b>FALSE</b> if the value can't be found.</p>`
+- `false|TKey <p>Will return <b>FALSE</b> if the value can't be found.</p>`
 
 --------
 
-## searchValue(mixed $index): static
+## `searchValue(mixed $index): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Search for the value of the current array via $index.
 
@@ -3685,7 +3711,7 @@ a(['fòô' => 'bàř'])->searchValue('fòô'); // Arrayy[0 => 'bàř']
 
 --------
 
-## serialize(): string
+## `serialize(): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Serialize the current "Arrayy"-object.
 
@@ -3701,7 +3727,7 @@ __nothing__
 
 --------
 
-## set(string $key, mixed $value): $this
+## `set(string $key, mixed $value): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Set a value for the current array (optional using dot-notation).
 
@@ -3719,7 +3745,7 @@ $arrayy->set('Lars.lastname', 'Müller'); // Arrayy['Lars', ['lastname' => 'Mül
 
 --------
 
-## setAndGet(mixed $key, mixed $fallback): mixed
+## `setAndGet(mixed $key, mixed $fallback): mixed`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get a value from a array and set it if it was not.
 
@@ -3740,7 +3766,7 @@ $arrayy->setAndGet(0, 4); // 4
 
 --------
 
-## setFlags(int $flags): 
+## `setFlags(int $flags)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -3752,7 +3778,7 @@ $arrayy->setAndGet(0, 4); // 4
 
 --------
 
-## setIteratorClass(string $iteratorClass): void
+## `setIteratorClass(string $iteratorClass): void`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sets the iterator classname for the current "Arrayy"-object.
 
@@ -3764,7 +3790,7 @@ Sets the iterator classname for the current "Arrayy"-object.
 
 --------
 
-## shift(): null|\T
+## `shift(): null|T`
 <a href="#voku-php-readme-class-methods">↑</a>
 Shifts a specified value off the beginning of array.
 
@@ -3772,11 +3798,11 @@ Shifts a specified value off the beginning of array.
 __nothing__
 
 **Return:**
-- `null|\T <p>(Mutable) A shifted element from the current array.</p>`
+- `null|T <p>(Mutable) A shifted element from the current array.</p>`
 
 --------
 
-## shuffle(bool $secure, array|null $array): static
+## `shuffle(bool $secure, array|null $array): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Shuffle the current array.
 
@@ -3793,7 +3819,7 @@ a([1 => 'bar', 'foo' => 'foo'])->shuffle(); // e.g.: Arrayy[['foo' => 'foo', 1 =
 
 --------
 
-## size(int $mode): int
+## `size(int $mode): int`
 <a href="#voku-php-readme-class-methods">↑</a>
 Count the values from the current array.
 
@@ -3807,7 +3833,7 @@ alias: for "Arrayy->count()"
 
 --------
 
-## sizeIs(int $size): bool
+## `sizeIs(int $size): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Checks whether array has exactly $size items.
 
@@ -3819,7 +3845,7 @@ Checks whether array has exactly $size items.
 
 --------
 
-## sizeIsBetween(int $fromSize, int $toSize): bool
+## `sizeIsBetween(int $fromSize, int $toSize): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Checks whether array has between $fromSize to $toSize items. $toSize can be
 smaller than $fromSize.
@@ -3833,7 +3859,7 @@ smaller than $fromSize.
 
 --------
 
-## sizeIsGreaterThan(int $size): bool
+## `sizeIsGreaterThan(int $size): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Checks whether array has more than $size items.
 
@@ -3845,7 +3871,7 @@ Checks whether array has more than $size items.
 
 --------
 
-## sizeIsLessThan(int $size): bool
+## `sizeIsLessThan(int $size): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Checks whether array has less than $size items.
 
@@ -3857,7 +3883,7 @@ Checks whether array has less than $size items.
 
 --------
 
-## sizeRecursive(): int
+## `sizeRecursive(): int`
 <a href="#voku-php-readme-class-methods">↑</a>
 Counts all elements in an array, or something in an object.
 
@@ -3876,7 +3902,7 @@ __nothing__
 
 --------
 
-## slice(int $offset, int|null $length, bool $preserveKeys): static
+## `slice(int $offset, int|null $length, bool $preserveKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Extract a slice of the array.
 
@@ -3890,7 +3916,7 @@ Extract a slice of the array.
 
 --------
 
-## sort(int|string $direction, int $strategy, bool $keepKeys): static
+## `sort(int|string $direction, int $strategy, bool $keepKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array and optional you can keep the keys.
 
@@ -3908,7 +3934,7 @@ a(3 => 'd', 2 => 'f', 0 => 'a')->sort(SORT_ASC, SORT_NATURAL, false); // Arrayy[
 
 --------
 
-## sortImmutable(int|string $direction, int $strategy, bool $keepKeys): static
+## `sortImmutable(int|string $direction, int $strategy, bool $keepKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array and optional you can keep the keys.
 
@@ -3922,7 +3948,7 @@ Sort the current array and optional you can keep the keys.
 
 --------
 
-## sortKeys(int|string $direction, int $strategy): $this
+## `sortKeys(int|string $direction, int $strategy): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array by key.
 
@@ -3939,7 +3965,7 @@ a([1 => 2, 0 => 1])->sortKeys(\SORT_ASC); // Arrayy[0 => 1, 1 => 2]
 
 --------
 
-## sortKeysImmutable(int|string $direction, int $strategy): $this
+## `sortKeysImmutable(int|string $direction, int $strategy): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array by key.
 
@@ -3952,7 +3978,7 @@ Sort the current array by key.
 
 --------
 
-## sortValueKeepIndex(int|string $direction, int $strategy): static
+## `sortValueKeepIndex(int|string $direction, int $strategy): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array by value.
 
@@ -3969,7 +3995,7 @@ a(3 => 'd', 2 => 'f', 0 => 'a')->sortValueKeepIndex(SORT_ASC, SORT_REGULAR); // 
 
 --------
 
-## sortValueNewIndex(int|string $direction, int $strategy): static
+## `sortValueNewIndex(int|string $direction, int $strategy): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the current array by value.
 
@@ -3986,7 +4012,7 @@ a(3 => 'd', 2 => 'f', 0 => 'a')->sortValueNewIndex(SORT_ASC, SORT_NATURAL); // A
 
 --------
 
-## sorter(callable|mixed|null $sorter, int|string $direction, int $strategy): static
+## `sorter(callable|mixed|null $sorter, int|string $direction, int $strategy): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort a array by value or by a closure.
 
@@ -4013,7 +4039,7 @@ var_dump($under); // Arrayy[1, 3, 5, 2, 4]
 
 --------
 
-## splice(int $offset, int|null $length, array $replacement): static
+## `splice(int $offset, int|null $length, array $replacement): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4027,7 +4053,7 @@ var_dump($under); // Arrayy[1, 3, 5, 2, 4]
 
 --------
 
-## split(int $numberOfPieces, bool $keepKeys): static
+## `split(int $numberOfPieces, bool $keepKeys): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Split an array in the given amount of pieces.
 
@@ -4048,7 +4074,7 @@ a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 
 --------
 
-## stripEmpty(): static
+## `stripEmpty(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Strip all empty items from the current array. A nested array is only removed if it has no elements.
 
@@ -4064,7 +4090,7 @@ __nothing__
 
 --------
 
-## swap(int|string $swapA, int|string $swapB): static
+## `swap(int|string $swapA, int|string $swapB): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Swap two values between positions by key. If one of the keys does not exist, nothing is swapped.
 
@@ -4081,7 +4107,7 @@ a(['a' => 1, 'b' => ''])->swap('a', 'b'); // Arrayy[['a' => '', 'b' => 1]]
 
 --------
 
-## toArray(bool $convertAllArrayyElements, bool $preserveKeys): array<\TKey, \T>|list<\T>
+## `toArray(bool $convertAllArrayyElements, bool $preserveKeys): array<TKey, T>|list<T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object.
 
@@ -4092,11 +4118,11 @@ alias for "getArray()"
 - `bool $preserveKeys <p> e.g.: A generator maybe return the same key more than once, so maybe you will ignore the keys. </p>`
 
 **Return:**
-- `array<\TKey, \T>|list<\T>`
+- `array<TKey, T>|list<T>`
 
 --------
 
-## toJson(int $options, int $depth): string
+## `toJson(int $options, int $depth): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Convert the current array to JSON.
 
@@ -4113,7 +4139,7 @@ a(['bar', ['foo']])->toJson(); // '["bar",["foo"]]'
 
 --------
 
-## toList(bool $convertAllArrayyElements): list<\T>
+## `toList(bool $convertAllArrayyElements): list<T>`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get the current array from the "Arrayy"-object as list.
 
@@ -4121,11 +4147,11 @@ Get the current array from the "Arrayy"-object as list.
 - `bool $convertAllArrayyElements <p> Convert all Child-"Arrayy" objects also to arrays. </p>`
 
 **Return:**
-- `list<\T>`
+- `list<T>`
 
 --------
 
-## toPermutation(string[]|null $items, string[] $helper): static|static[]
+## `toPermutation(string[]|null $items, string[] $helper): static|static[]`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4138,7 +4164,7 @@ Get the current array from the "Arrayy"-object as list.
 
 --------
 
-## toString(string $separator): string
+## `toString(string $separator): string`
 <a href="#voku-php-readme-class-methods">↑</a>
 Implodes array to a string with specified separator.
 
@@ -4150,7 +4176,7 @@ Implodes array to a string with specified separator.
 
 --------
 
-## uasort(callable $callable): $this
+## `uasort(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries with a user-defined comparison function and maintain key association.
 
@@ -4162,7 +4188,7 @@ Sort the entries with a user-defined comparison function and maintain key associ
 
 --------
 
-## uasortImmutable(callable $callable): $this
+## `uasortImmutable(callable $callable): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries with a user-defined comparison function and maintain key association.
 
@@ -4174,7 +4200,7 @@ Sort the entries with a user-defined comparison function and maintain key associ
 
 --------
 
-## uksort(callable $callable): static
+## `uksort(callable $callable): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by keys using a user-defined comparison function.
 
@@ -4186,7 +4212,7 @@ Sort the entries by keys using a user-defined comparison function.
 
 --------
 
-## uksortImmutable(callable $callable): static
+## `uksortImmutable(callable $callable): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Sort the entries by keys using a user-defined comparison function.
 
@@ -4198,7 +4224,7 @@ Sort the entries by keys using a user-defined comparison function.
 
 --------
 
-## unique(): static
+## `unique(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 alias: for "Arrayy->uniqueNewIndex()"
 
@@ -4210,7 +4236,7 @@ __nothing__
 
 --------
 
-## uniqueKeepIndex(): $this
+## `uniqueKeepIndex(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return a duplicate free copy of the current array. (with the old keys)
 
@@ -4226,7 +4252,7 @@ __nothing__
 
 --------
 
-## uniqueNewIndex(): $this
+## `uniqueNewIndex(): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Return a duplicate free copy of the current array.
 
@@ -4242,7 +4268,7 @@ __nothing__
 
 --------
 
-## unserialize(string $string): $this
+## `unserialize(string $string): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Unserialize an string and return the instance of the "Arrayy"-class.
 
@@ -4259,7 +4285,7 @@ a()->unserialize($serialized);
 
 --------
 
-## unshift(mixed $args): $this
+## `unshift(mixed ...$args): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Prepends one or more values to the beginning of array at once.
 
@@ -4271,19 +4297,19 @@ Prepends one or more values to the beginning of array at once.
 
 --------
 
-## validate(\Closure(\T, \TKey): bool $closure): bool
+## `validate(Closure(T, TKey): bool $closure): bool`
 <a href="#voku-php-readme-class-methods">↑</a>
 Tests whether the given closure return something valid for all elements of this array.
 
 **Parameters:**
-- `\Closure(\T, \TKey): bool $closure the predicate`
+- `Closure(T, TKey): bool $closure the predicate`
 
 **Return:**
 - `bool <p>TRUE, if the predicate yields TRUE for all elements, FALSE otherwise.</p>`
 
 --------
 
-## values(): static
+## `values(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Get all values from a array.
 
@@ -4300,7 +4326,7 @@ __nothing__
 
 --------
 
-## walk(callable $callable, bool $recursive, mixed $userData): $this
+## `walk(callable $callable, bool $recursive, mixed $userData): $this`
 <a href="#voku-php-readme-class-methods">↑</a>
 Apply the given function to every element in the array, discarding the results.
 
@@ -4322,7 +4348,7 @@ $arrayy->walk($callable); // Arrayy[0, 1, 2]
 
 --------
 
-## where(string $keyOrPropertyOrMethod, mixed $value): static
+## `where(string $keyOrPropertyOrMethod, mixed $value): static`
 <a href="#voku-php-readme-class-methods">↑</a>
 Returns a collection of matching items.
 
@@ -4361,7 +4387,7 @@ Returns a collection of matching items.
 </td></tr><tr><td><a href="#unserializestring-data">unserialize</a>
 </td></tr></table>
 
-## append(null|mixed $value): 
+## `append(null|mixed $value)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4373,7 +4399,7 @@ Returns a collection of matching items.
 
 --------
 
-## asort(int $flags): 
+## `asort(int $flags)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4385,7 +4411,7 @@ Returns a collection of matching items.
 
 --------
 
-## count(): 
+## `count()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4397,7 +4423,7 @@ __nothing__
 
 --------
 
-## exchangeArray(array|object $array): 
+## `exchangeArray(array|object $array)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4409,7 +4435,7 @@ __nothing__
 
 --------
 
-## getArrayCopy(): 
+## `getArrayCopy()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4421,7 +4447,7 @@ __nothing__
 
 --------
 
-## getFlags(): 
+## `getFlags()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4433,7 +4459,7 @@ __nothing__
 
 --------
 
-## getIterator(): 
+## `getIterator()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4445,7 +4471,7 @@ __nothing__
 
 --------
 
-## getIteratorClass(): 
+## `getIteratorClass()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4457,7 +4483,7 @@ __nothing__
 
 --------
 
-## ksort(int $flags): 
+## `ksort(int $flags)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4469,7 +4495,7 @@ __nothing__
 
 --------
 
-## natcasesort(): 
+## `natcasesort()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4481,7 +4507,7 @@ __nothing__
 
 --------
 
-## natsort(): 
+## `natsort()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4493,7 +4519,7 @@ __nothing__
 
 --------
 
-## offsetExists(null|mixed $key): 
+## `offsetExists(null|mixed $key)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4505,7 +4531,7 @@ __nothing__
 
 --------
 
-## offsetGet(null|mixed $key): 
+## `offsetGet(null|mixed $key)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4517,7 +4543,7 @@ __nothing__
 
 --------
 
-## offsetSet(null|mixed $key, null|mixed $value): 
+## `offsetSet(null|mixed $key, null|mixed $value)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4530,7 +4556,7 @@ __nothing__
 
 --------
 
-## offsetUnset(null|mixed $key): 
+## `offsetUnset(null|mixed $key)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4542,7 +4568,7 @@ __nothing__
 
 --------
 
-## serialize(): 
+## `serialize()`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4554,7 +4580,7 @@ __nothing__
 
 --------
 
-## setFlags(int $flags): 
+## `setFlags(int $flags)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4566,7 +4592,7 @@ __nothing__
 
 --------
 
-## setIteratorClass(string $iteratorClass): 
+## `setIteratorClass(string $iteratorClass)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4578,7 +4604,7 @@ __nothing__
 
 --------
 
-## uasort(callable $callback): 
+## `uasort(callable $callback)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4590,7 +4616,7 @@ __nothing__
 
 --------
 
-## uksort(callable $callback): 
+## `uksort(callable $callback)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
@@ -4602,7 +4628,7 @@ __nothing__
 
 --------
 
-## unserialize(string $data): 
+## `unserialize(string $data)`
 <a href="#voku-php-readme-class-methods">↑</a>
 
 
