@@ -7439,6 +7439,40 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame($arrayyResult->toString(), $arrayy->stripEmpty()->toString());
     }
 
+    public function testStripEmptyWithNestedArraysAndObjects(): void
+    {
+        $keep = [
+            'filled array'           => ['a' => ''],
+            'filled Arrayy'          => new A([0]),
+            'object without text'    => new \stdClass(),
+            'countable without text' => new \ArrayObject(),
+            'object with text'       => new \Exception('x'),
+            'text'                   => 'x',
+            'number'                 => 5,
+            'true'                   => true,
+        ];
+        $textIsEmpty = new class() {
+            public function __toString(): string
+            {
+                return '';
+            }
+        };
+        $remove = [
+            'empty array'            => [],
+            'empty Arrayy'           => new A([]),
+            'object with empty text' => $textIsEmpty,
+            'empty text'             => '',
+            'space'                  => ' ',
+            'zero as text'           => '0',
+            'zero'                   => 0,
+            'false'                  => false,
+            'null'                   => null,
+        ];
+
+        // PHPUnit turns a warning such as "Array to string conversion" into a failure.
+        static::assertSame($keep, (new A($remove + $keep))->stripEmpty()->getArray());
+    }
+
     public function testSwap(): void
     {
         $arrayy = new A(['id' => 999, 'name' => 'flux', 'group' => null, 'value' => 6868, 'when' => '2015-01-01']);

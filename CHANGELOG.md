@@ -1,5 +1,14 @@
 # Changelog
 
+### 7.13.1 (unreleased)
+
+#### Fixed
+
+- `stripEmpty()` works with nested arrays and with objects that have no text form. `a(['a' => [], 'b' => [0], 'c' => new stdClass()])->stripEmpty()` removes only `'a'`.
+  - An empty array is removed and a filled one is kept, without looking at its content. Every array was kept, with the warning "Array to string conversion".
+  - An object without `__toString()` is kept. It was a fatal error.
+  - A nested `Arrayy` object is treated like an array. It was also removed when its text was empty or `'0'`, for example `a([0])`.
+
 ### 7.13.0 (2026-12-25)
 
 #### Compatibility
