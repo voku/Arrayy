@@ -4062,7 +4062,7 @@ __nothing__
 
 ## swap(int|string $swapA, int|string $swapB): static
 <a href="#voku-php-readme-class-methods">↑</a>
-Swap two values between positions by key.
+Swap two values between positions by key. If one of the keys does not exist, nothing is swapped.
 
 EXAMPLE: <code>
 a(['a' => 1, 'b' => ''])->swap('a', 'b'); // Arrayy[['a' => '', 'b' => 1]]

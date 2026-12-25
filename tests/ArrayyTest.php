@@ -7294,6 +7294,23 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testSwapWithMissingKey(\Closure $create): void
+    {
+        $array = ['a' => 1, 'b' => null, 'c' => ['id' => 2]];
+
+        foreach ([['a', 'x'], ['x', 'a'], ['x', 'y'], ['x', 'x'], ['c', 7]] as [$swapA, $swapB]) {
+            $arrayy = $create($array);
+            static::assertSame($array, $arrayy->swap($swapA, $swapB)->toArray(), $swapA . ' <-> ' . $swapB);
+            static::assertSame($array, $arrayy->toArray());
+        }
+
+        // a key with the value null exists
+        static::assertSame(['a' => null, 'b' => 1, 'c' => ['id' => 2]], $create($array)->swap('a', 'b')->toArray());
+    }
+
+    /**
      * @dataProvider diffReverseProvider()
      *
      * @param array $array

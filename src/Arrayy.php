@@ -6920,7 +6920,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Swap two values between positions by key.
+     * Swap two values between positions by key. If one of the keys does not exist, nothing is swapped.
      *
      * EXAMPLE: <code>
      * a(['a' => 1, 'b' => ''])->swap('a', 'b'); // Arrayy[['a' => '', 'b' => 1]]
@@ -6939,7 +6939,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         $array = $this->toArray();
 
-        list($array[$swapA], $array[$swapB]) = [$array[$swapB], $array[$swapA]];
+        if (\array_key_exists($swapA, $array) && \array_key_exists($swapB, $array)) {
+            list($array[$swapA], $array[$swapB]) = [$array[$swapB], $array[$swapA]];
+        }
 
         return static::create(
             $array,
