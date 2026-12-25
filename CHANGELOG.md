@@ -1,5 +1,26 @@
 # Changelog
 
+### 7.13.0 (2026-12-25)
+
+#### Compatibility
+
+- **`split()` cuts the array into the given number of pieces again**, as its documentation says and as up to 7.8.0 (PR #214). From 7.8.1 to 7.12.0 the number was the size of a piece. `a([1, 2, 3, 4, 5])->split(2)` gives `[[1, 2, 3], [4, 5]]`. It gave `[[1, 2], [3, 4], [5]]`.
+  - If you need pieces of a given size, use `chunk()`: `chunk(2)` gives what `split(2)` gave.
+  - All pieces have the same size, only the last one can be smaller. So you can get fewer pieces: 5 values in 4 pieces are 2, 2 and 1 values.
+  - `split()` reads all lazy data when you call it, because the size of a piece depends on the number of elements.
+- `chunk()`, `nth()` and `split()` throw an `InvalidArgumentException` for a number below 1, also for an empty array (PR #213, PR #215). `chunk(0)` returned everything as one chunk. `nth(0)` and `split(0)` threw a `DivisionByZeroError`, but only when the result was read. Negative numbers gave results without a meaning.
+- The parameter `$size` of `chunk()` has the native type `int` (PR #215). The string `'2'` is read as 2, where it returned everything as one chunk. In a file with `strict_types=1` it is a `TypeError`. A subclass that overrides `chunk($size, …)` without a type still works.
+
+#### Fixed
+
+- A copy no longer shares the array of `createByReference()` (PR #216). `clone`, `get()` without a key and the sort methods whose name ends in `Immutable`, for example `sortImmutable()`, gave a copy that changed the original object and the array of the caller. The object itself still writes into the array of the caller.
+- `swap()` returns the array unchanged if one of the keys does not exist (PR #213). It raised a warning and lost a value: `a(['a' => 1])->swap('a', 'x')` gave `['a' => null, 'x' => 1]`. The same applies to a path such as `'a.b'`, because `swap()` does not read paths. Below a nested `Arrayy` object a path threw a `RuntimeException`.
+
+#### Documentation
+
+- `add()` and `getRandomValues()` are marked as mutable, because they change the object (PR #217).
+- The examples of `createByReference()` and `toJson()` are correct (PR #213, PR #217).
+
 ### 7.12.0 (2026-12-22)
 
 This release changes PHPStan types only. Nothing changes at runtime.
