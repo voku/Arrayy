@@ -160,6 +160,9 @@ jobs:
           extensions: zip
           tools: composer
 
+      - name: Resolve dependencies
+        run: composer update --no-install --no-interaction
+
       - name: Determine composer cache directory
         id: composer-cache
         run: echo "directory=$(composer config cache-dir)" >> $GITHUB_OUTPUT
@@ -172,9 +175,7 @@ jobs:
           restore-keys: 8.3-composer-
 
       - name: Install dependencies
-        run: |
-          composer install --prefer-dist --no-interaction
-          composer dump-autoload -o
+        run: composer install --prefer-dist --no-interaction --optimize-autoloader
 
       - name: Install Infection
         run: |
