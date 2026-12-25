@@ -8072,40 +8072,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        // A later shorter key replaces everything below it, so the path is set after it.
-        $keys = \array_keys($data);
-        $positions = \array_flip($keys);
-        $pathsAfterKey = [];
-        foreach ($shorterKeys as $path => $keysOfPath) {
-            $segments = \explode($this->pathSeparator, $path);
-            $lastKey = $path;
-            foreach ($keysOfPath as $depth => $key) {
-                if ($positions[$key] < $positions[$path]) {
-                    continue;
-                }
-
-                $entry = [$data[$key]];
-                for ($i = $depth; $entry !== null && isset($segments[$i]); ++$i) {
-                    $entry = $this->entryOf($entry[0], $segments[$i], true);
-                }
-
-                if ($entry !== null) {
-                    // The later key has a value for the same path.
-                    continue 2;
-                }
-
-                if ($positions[$key] > $positions[$lastKey]) {
-                    $lastKey = $key;
-                }
-            }
-
-            $pathsAfterKey[$lastKey][\count($segments)][] = $path;
-        }
-
-        foreach ($keys as $key) {
+        $pathsAfterKey = $this->pathsAfterKey($data, $shorterKeys);
+        foreach ($data as $key => $value) {
             // A path that is set again after another key is also set here, so that the order of the keys stays the same.
             if (!isset($shorterKeys[$key]) || !$this->isPathBlocked($key)) {
-                $this->internalSet($key, $data[$key], false);
+                $this->internalSet($key, $value, false);
             }
 
             $pathsByDepth = $pathsAfterKey[$key] ?? [];
@@ -8118,6 +8089,61 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 }
             }
         }
+    }
+
+    /**
+     * Get the paths that have to be set after a key: a later shorter key replaces everything below it, so the path is
+     * set after it. A path is left out if a later key has a value for the same path.
+     *
+     * @param array<array-key,mixed>          $data
+     * @param array<string,array<int,string>> $shorterKeys <p>see "shorterKeysOfPaths()"</p>
+     *
+     * @return array<array-key,array<int,list<string>>>
+     *                                                  <p>The paths by key and by their number of segments.</p>
+     */
+    private function pathsAfterKey(array $data, array $shorterKeys): array
+    {
+        $keys = \array_keys($data);
+        $positions = \array_flip($keys);
+        $pathsAfterKey = [];
+        foreach ($shorterKeys as $path => $shorterKeysOfPath) {
+            $segments = \explode($this->pathSeparator, $path);
+            $lastPosition = $positions[$path];
+            foreach ($shorterKeysOfPath as $depth => $key) {
+                if ($positions[$key] < $positions[$path]) {
+                    continue;
+                }
+
+                if ($this->hasSegments($data[$key], $segments, $depth)) {
+                    continue 2;
+                }
+
+                $lastPosition = \max($lastPosition, $positions[$key]);
+            }
+
+            $pathsAfterKey[$keys[$lastPosition]][\count($segments)][] = $path;
+        }
+
+        return $pathsAfterKey;
+    }
+
+    /**
+     * Check if a value has an entry at the rest of a path, see "entryOf()".
+     *
+     * @param mixed    $value
+     * @param string[] $segments <p>All segments of the path.</p>
+     * @param int      $depth    <p>The first segment of the rest.</p>
+     *
+     * @return bool
+     */
+    private function hasSegments($value, array $segments, int $depth): bool
+    {
+        $entry = [$value];
+        for ($i = $depth; $entry !== null && isset($segments[$i]); ++$i) {
+            $entry = $this->entryOf($entry[0], $segments[$i], true);
+        }
+
+        return $entry !== null;
     }
 
     /**

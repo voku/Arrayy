@@ -6619,8 +6619,8 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         // Every value is checked, also a value that is kept with its key or replaced by a later one.
         foreach ([['a.b' => 'y', 'a' => 'x'], ['a.b' => 'y', 'a' => ['b' => 1]]] as $data) {
             try {
-                new $class($data);
-                static::fail('No exception for: ' . \json_encode($data));
+                $result = (new $class($data))->toJson();
+                static::fail('No exception for: ' . $result);
             } catch (\TypeError $e) {
                 static::assertStringContainsString('int', $e->getMessage());
             }
