@@ -6868,7 +6868,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Strip all empty items from the current array.
+     * Strip all empty items from the current array. A nested array is only removed if it has no elements.
      *
      * EXAMPLE: <code>
      * a(['a' => 1, 'b' => ''])->stripEmpty(); // Arrayy[['a' => 1]]
@@ -6888,7 +6888,17 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                     continue;
                 }
 
-                if ((bool) \trim((string) $item)) {
+                if ($item instanceof self) {
+                    // Not "count()": it moves the position of a nested object with lazy data.
+                    $keep = !$item->isEmpty();
+                } elseif (\is_array($item)) {
+                    $keep = $item !== [];
+                } else {
+                    // An object without a text form is always kept.
+                    $keep = (\is_object($item) && !$item instanceof \Stringable) || (bool) \trim((string) $item);
+                }
+
+                if ($keep) {
                     yield $key => $item;
                 }
             }
