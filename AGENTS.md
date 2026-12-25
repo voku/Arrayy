@@ -55,7 +55,7 @@ php vendor/bin/phpunit --no-coverage
 
 - Tests use PHPUnit (supports `~6.0 || ~7.0 || ~9.0`)
 - All tests are in a single class `Arrayy\tests\ArrayyTest` in `tests/ArrayyTest.php`
-- Known pre-existing failures (unrelated to feature work): 2 errors (`array_sum` on strings) + 1 failure (sigma case)
+- There are no known failures: the whole suite passes on every PHP version in CI
 - Run targeted tests with `--filter "testMethodName"` to speed up iteration
 
 ### Mutation testing (Infection)
