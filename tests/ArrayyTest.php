@@ -6506,6 +6506,131 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame(['a' => ['b' => 1]], $changed->stripEmpty()->getArray());
     }
 
+    /**
+     * @dataProvider keyWithADotAndShorterKeyProvider
+     *
+     * @param array<mixed> $data
+     * @param array<mixed> $expected
+     */
+    public function testKeyWithADotAndShorterKey(array $data, array $expected): void
+    {
+        static::assertSame($expected, (new A($data))->getArray());
+        static::assertSame($expected, A::createFromObject(new \ArrayIterator($data))->getArray());
+
+        // The same with another separator, also with more than one char.
+        $replace = static function (array $array): array {
+            $return = [];
+            foreach ($array as $key => $value) {
+                $return[\str_replace('.', '::', (string) $key)] = $value;
+            }
+
+            return $return;
+        };
+        $subclass = new class($replace($data)) extends A {
+            protected $pathSeparator = '::';
+        };
+        static::assertSame($replace($expected), $subclass->getArray());
+    }
+
+    /**
+     * @return array<string,array{0: array<mixed>, 1: array<mixed>}>
+     */
+    public static function keyWithADotAndShorterKeyProvider(): array
+    {
+        $object = new \stdClass();
+        $arrayy = new A(['b' => 3]);
+
+        return [
+            'array, later'              => [['a.b' => 1, 'a' => ['c' => 2]], ['a' => ['c' => 2, 'b' => 1]]],
+            'array, before'             => [['a' => ['c' => 2], 'a.b' => 1], ['a' => ['c' => 2, 'b' => 1]]],
+            'empty array, later'        => [['a.b' => 1, 'a' => []], ['a' => ['b' => 1]]],
+            'null, later'               => [['a.b' => 1, 'a' => null], ['a' => ['b' => 1]]],
+            'null, before'              => [['a' => null, 'a.b' => 1], ['a' => ['b' => 1]]],
+            'number, later'             => [['a.b' => 1, 'a' => 2], ['a' => 2, 'a.b' => 1]],
+            'number, before'            => [['a' => 2, 'a.b' => 1], ['a' => 2, 'a.b' => 1]],
+            'false, later'              => [['a.b' => 1, 'a' => false], ['a' => false, 'a.b' => 1]],
+            'object, later'             => [['a.b' => 1, 'a' => $object], ['a' => $object, 'a.b' => 1]],
+            'object, before'            => [['a' => $object, 'a.b' => 1], ['a' => $object, 'a.b' => 1]],
+            'integer key, later'        => [['1.2' => 'x', 1 => 'y'], [1 => 'y', '1.2' => 'x']],
+            'same path, array later'    => [['a.b' => 1, 'a' => ['b' => 2]], ['a' => ['b' => 2]]],
+            'same path, array before'   => [['a' => ['b' => 2], 'a.b' => 1], ['a' => ['b' => 1]]],
+            'same path, null later'     => [['a.b' => 1, 'a' => ['b' => null]], ['a' => ['b' => null]]],
+            'same path, object later'   => [['a.b' => 1, 'a' => $arrayy], ['a' => $arrayy]],
+            'deeper, all together'      => [
+                ['a.b.c' => 1, 'x' => 0, 'a.b' => ['d' => 2], 'a.e' => 3, 'a' => ['f' => 4]],
+                ['a' => ['f' => 4, 'b' => ['d' => 2, 'c' => 1], 'e' => 3], 'x' => 0],
+            ],
+            'deeper, number between'    => [
+                ['a.b.c' => 1, 'a.b' => 2, 'a' => ['f' => 4]],
+                ['a' => ['f' => 4, 'b' => 2], 'a.b.c' => 1],
+            ],
+            'deeper, number in array'   => [
+                ['a.b.c' => 1, 'a' => ['b' => 2]],
+                ['a' => ['b' => 2], 'a.b.c' => 1],
+            ],
+            'deeper, same path twice'   => [
+                ['a.b.c' => 1, 'a.b' => ['c' => 2, 'd' => 3], 'a' => ['f' => 4]],
+                ['a' => ['f' => 4, 'b' => ['c' => 2, 'd' => 3]]],
+            ],
+            'deeper, shorter key first' => [
+                ['a.b' => ['c' => 2, 'd' => 3], 'a.b.c' => 1, 'a' => ['f' => 4]],
+                ['a' => ['f' => 4, 'b' => ['c' => 1, 'd' => 3]]],
+            ],
+            'shorter key in between'    => [
+                ['a.b.c' => 1, 'a' => ['f' => 4], 'a.b' => ['d' => 2]],
+                ['a' => ['f' => 4, 'b' => ['d' => 2, 'c' => 1]]],
+            ],
+            'order of the keys'         => [
+                ['a.b.c' => 1, 'a.x' => 0, 'z' => 0, 'a.b' => ['c' => 2]],
+                ['a' => ['b' => ['c' => 2], 'x' => 0], 'z' => 0],
+            ],
+            'similar keys'              => [['ab.c' => 1, 'a' => 2, 'a.' => 3], ['ab' => ['c' => 1], 'a' => 2, 'a.' => 3]],
+        ];
+    }
+
+    public function testKeptKeyWithADotCanBeUsed(): void
+    {
+        $arrayy = new A(['a.b' => 1, 'a' => 2]);
+
+        static::assertSame(1, $arrayy->get('a.b'));
+        static::assertSame(1, $arrayy['a.b']);
+        static::assertTrue($arrayy->has('a.b'));
+        static::assertSame(['a' => 2, 'a.b' => 1], $arrayy->stripEmpty()->getArray());
+        static::assertSame(['a' => 2], $arrayy->remove('a.b')->getArray());
+    }
+
+    public function testTypeOfKeysWithADotAndShorterKeys(): void
+    {
+        $class = \get_class(new class() extends A {
+            protected $checkPropertyTypes = true;
+
+            protected $checkForMissingPropertiesInConstructor = true;
+
+            protected $checkPropertiesMismatch = false;
+
+            protected function getPropertiesFromPhpDoc()
+            {
+                return ['a.b' => new \Arrayy\TypeCheck\TypeCheckSimple('int')];
+            }
+        });
+
+        static::assertSame(['a' => 'x', 'a.b' => 1], (new $class(['a.b' => 1, 'a' => 'x']))->getArray());
+
+        // Every value is checked, also a value that is kept with its key or replaced by a later one.
+        foreach ([['a.b' => 'y', 'a' => 'x'], ['a.b' => 'y', 'a' => ['b' => 1]]] as $data) {
+            try {
+                new $class($data);
+                static::fail('No exception for: ' . \json_encode($data));
+            } catch (\TypeError $e) {
+                static::assertStringContainsString('int', $e->getMessage());
+            }
+        }
+
+        // createFromObject() checks the types, too.
+        $this->expectException(\TypeError::class);
+        $class::createFromObject(new \ArrayIterator(['a.b' => 'y', 'a' => 'x']));
+    }
+
     public function testSetViaDotNotation(): void
     {
         $arrayy = new A(['Lars' => ['lastname' => 'Moelleken']]);

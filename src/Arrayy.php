@@ -1894,6 +1894,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         // init
         $arrayy = static::create();
+        $data = [];
 
         if ($object instanceof self) {
             $objectArray = $object->getGenerator();
@@ -1902,11 +1903,15 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         foreach ($objectArray as $key => $value) {
-            /**
-             * @psalm-suppress ImpureMethodCall - object is already re-created
-             */
-            $arrayy->internalSet($key, $value);
+            if ($key !== null) {
+                $data[$key] = $value;
+            }
         }
+
+        /**
+         * @psalm-suppress ImpureMethodCall - object is already re-created
+         */
+        $arrayy->internalSetAll($data, true);
 
         return $arrayy;
     }
@@ -8037,6 +8042,139 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
+     * Set all values of an array.
+     *
+     * A key with a path and a shorter key keep the values of each other, in any order:
+     * - ['a.b' => 2, 'a' => ['c' => 3]] has both values below "a"
+     * - ['a.b' => 2, 'a' => 1] keeps the key "a.b", because "a" can not be a number and an array
+     *
+     * Only if both have a value for the same path, the later one replaces the other one.
+     *
+     * @param array<array-key,mixed> $data
+     * @param bool                   $checkProperties
+     *
+     * @return void
+     */
+    private function internalSetAll(array $data, bool $checkProperties)
+    {
+        $shorterKeys = $this->shorterKeysOfPaths($data);
+        if ($shorterKeys === []) {
+            foreach ($data as $key => $value) {
+                $this->internalSet($key, $value, $checkProperties);
+            }
+
+            return;
+        }
+
+        if ($checkProperties && $this->properties !== []) {
+            foreach ($data as $key => $valueToCheck) {
+                $this->checkType($key, $valueToCheck);
+            }
+        }
+
+        // A later shorter key replaces everything below it, so the path is set after it.
+        $keys = \array_keys($data);
+        $positions = \array_flip($keys);
+        $pathsAfterKey = [];
+        foreach ($shorterKeys as $path => $keysOfPath) {
+            $segments = \explode($this->pathSeparator, $path);
+            $lastKey = $path;
+            foreach ($keysOfPath as $depth => $key) {
+                if ($positions[$key] < $positions[$path]) {
+                    continue;
+                }
+
+                $entry = [$data[$key]];
+                for ($i = $depth; $entry !== null && isset($segments[$i]); ++$i) {
+                    $entry = $this->entryOf($entry[0], $segments[$i], true);
+                }
+
+                if ($entry !== null) {
+                    // The later key has a value for the same path.
+                    continue 2;
+                }
+
+                if ($positions[$key] > $positions[$lastKey]) {
+                    $lastKey = $key;
+                }
+            }
+
+            $pathsAfterKey[$lastKey][\count($segments)][] = $path;
+        }
+
+        foreach ($keys as $key) {
+            // A path that is set again after another key is also set here, so that the order of the keys stays the same.
+            if (!isset($shorterKeys[$key]) || !$this->isPathBlocked($key)) {
+                $this->internalSet($key, $data[$key], false);
+            }
+
+            $pathsByDepth = $pathsAfterKey[$key] ?? [];
+            \ksort($pathsByDepth);
+            foreach (\array_merge(...$pathsByDepth) as $path) {
+                if ($this->isPathBlocked($path)) {
+                    $this->array[$path] = $data[$path];
+                } else {
+                    $this->internalSet($path, $data[$path], false);
+                }
+            }
+        }
+    }
+
+    /**
+     * Get all keys with a path for which the array also has a shorter key, with the number of segments of the shorter
+     * key: ['a.b' => 2, 'a' => 1] gives ['a.b' => [1 => 'a']].
+     *
+     * @param array<array-key,mixed> $data
+     *
+     * @return array<string,array<int,string>>
+     */
+    private function shorterKeysOfPaths(array $data): array
+    {
+        $shorterKeys = [];
+        if (!$this->pathSeparator) {
+            return $shorterKeys;
+        }
+
+        foreach ($data as $path => $value) {
+            if (!\is_string($path)) {
+                continue;
+            }
+
+            $position = \strpos($path, $this->pathSeparator);
+            for ($depth = 1; $position !== false; ++$depth) {
+                $key = \substr($path, 0, $position);
+                if (\array_key_exists($key, $data)) {
+                    $shorterKeys[$path][$depth] = $key;
+                }
+
+                $position = \strpos($path, $this->pathSeparator, $position + \strlen($this->pathSeparator));
+            }
+        }
+
+        return $shorterKeys;
+    }
+
+    /**
+     * Check if something that is no array is in the way of a path.
+     *
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function isPathBlocked(string $path): bool
+    {
+        $container = $this->array;
+        foreach (\explode($this->pathSeparator, $path, -1) as $segment) {
+            $container = $container[$segment] ?? null;
+            if (!\is_array($container)) {
+                return $container !== null;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Read a property. PHP raises an "\Error" if it is not accessible or not initialized.
      *
      * @param object $object
@@ -8379,13 +8517,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        foreach ($data as $key => &$valueInner) {
-            $this->internalSet(
-                $key,
-                $valueInner,
-                $checkPropertiesInConstructor
-            );
-        }
+        $this->internalSetAll($data, $checkPropertiesInConstructor);
     }
 
     /**
