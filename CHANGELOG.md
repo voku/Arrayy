@@ -1,5 +1,14 @@
 # Changelog
 
+### 7.13.2 (2026-12-25)
+
+#### Fixed
+
+- `new Arrayy()`, `create()` and `createFromObject()` no longer lose the value of a key with a dot if a shorter key comes later (PR #224). The order of the keys makes no difference now.
+  - Arrays are put together: `['a.b' => 1, 'a' => ['c' => 2]]` gives `['a' => ['c' => 2, 'b' => 1]]`. It gave `['a' => ['c' => 2]]`.
+  - If the shorter key holds a value that is no array, both keys are kept: `['a.b' => 1, 'a' => 2]` gives `['a' => 2, 'a.b' => 1]`. It gave `['a' => 2]`, and `['a' => 2, 'a.b' => 1]` was a `RuntimeException`.
+  - If both have a value for the same path, the later one still replaces the other one. `set()` works as before.
+
 ### 7.13.1 (2026-12-25)
 
 #### Fixed

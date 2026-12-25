@@ -122,6 +122,15 @@ A dot in a key is a path, also in an array that you pass to `new Arrayy()` or `c
 
 `createFromGeneratorFunction()` and `createByReference()` keep the key `'a.b'`, until a method builds a new object from an array. So `filter()` and `map()` keep it, but `stripEmpty()` and `mergeAppendKeepIndex()` nest it. `get('a.b')` finds the value in both cases.
 
+If the array also has the shorter key `'a'`, no value gets lost, whatever comes first. Two arrays are put together, and the key `'a.b'` is kept if `'a'` holds something else:
+
+```php
+use Arrayy\Arrayy as A;
+
+(new A(['a.b' => 1, 'a' => ['c' => 2]]))->getArray(); // ['a' => ['c' => 2, 'b' => 1]]
+(new A(['a.b' => 1, 'a' => 2]))->getArray();          // ['a' => 2, 'a.b' => 1]
+```
+
 To always keep such keys, extend the class and set a separator that none of your keys contains. `changeSeparator()` is not enough: the constructor has already read the keys, and the new object that `stripEmpty()` returns uses the dot again.
 
 ```php

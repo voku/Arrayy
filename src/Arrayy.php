@@ -1894,6 +1894,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         // init
         $arrayy = static::create();
+        $data = [];
 
         if ($object instanceof self) {
             $objectArray = $object->getGenerator();
@@ -1901,12 +1902,24 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $objectArray = $object;
         }
 
+        /**
+         * @psalm-suppress ImpureMethodCall - object is already re-created
+         */
         foreach ($objectArray as $key => $value) {
-            /**
-             * @psalm-suppress ImpureMethodCall - object is already re-created
-             */
-            $arrayy->internalSet($key, $value);
+            if ($key === null) {
+                continue;
+            }
+
+            if (\array_key_exists($key, $data)) {
+                // An iterator can have the same key again, then the later value replaces the first one.
+                $arrayy->internalSetAll($data, true);
+                $data = [];
+            }
+
+            $data[$key] = $value;
         }
+
+        $arrayy->internalSetAll($data, true);
 
         return $arrayy;
     }
@@ -8037,6 +8050,190 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
+     * Set all values of an array.
+     *
+     * A key with a path and a shorter key keep the values of each other, in any order:
+     * - ['a.b' => 2, 'a' => ['c' => 3]] has both values below "a"
+     * - ['a.b' => 2, 'a' => 1] keeps the key "a.b", because "a" can not be a number and an array
+     *
+     * Only if both have a value for the same path, the later one replaces the other one.
+     *
+     * @param array<array-key,mixed> $data
+     * @param bool                   $checkProperties
+     *
+     * @return void
+     */
+    private function internalSetAll(array $data, bool $checkProperties)
+    {
+        $shorterKeys = $this->shorterKeysOfPaths($data);
+        if ($shorterKeys === [] && $this->array === []) {
+            foreach ($data as $key => $value) {
+                $this->internalSet($key, $value, $checkProperties);
+            }
+
+            return;
+        }
+
+        $pathsAfterKey = $this->pathsAfterKey($data, $shorterKeys);
+        foreach ($data as $key => $value) {
+            if (!isset($shorterKeys[$key])) {
+                $this->internalSetOrKeepKey($key, $value, $checkProperties);
+            } elseif (!$this->isPathBlocked($key)) {
+                // For the order of the keys and the type check. It is set again below, after the shorter keys.
+                $this->internalSet($key, $value, $checkProperties);
+            }
+
+            $pathsByDepth = $pathsAfterKey[$key] ?? [];
+            \ksort($pathsByDepth);
+            foreach (\array_merge(...$pathsByDepth) as $path) {
+                $this->internalSetOrKeepKey($path, $data[$path], $checkProperties);
+            }
+        }
+    }
+
+    /**
+     * Set a value, but keep a key with a path as it is if something that is no array is in the way.
+     *
+     * @param int|string $key
+     * @param mixed      $value
+     * @param bool       $checkProperties
+     *
+     * @return void
+     */
+    private function internalSetOrKeepKey($key, $value, bool $checkProperties)
+    {
+        if (!\is_string($key) || (!\array_key_exists($key, $this->array) && !$this->isPathBlocked($key))) {
+            $this->internalSet($key, $value, $checkProperties);
+
+            return;
+        }
+
+        // With a separator that is not in the key, the key is no path. "internalSet()" is used, because a subclass can
+        // override it.
+        $pathSeparator = $this->pathSeparator;
+        $this->pathSeparator = $key . $pathSeparator . '.';
+
+        try {
+            $this->internalSet($key, $value, $checkProperties);
+        } finally {
+            $this->pathSeparator = $pathSeparator;
+        }
+    }
+
+    /**
+     * Get the paths that have to be set after a key: a later shorter key replaces everything below it, so the path is
+     * set after it. A path is left out if a later key has a value for the same path.
+     *
+     * @param array<array-key,mixed>          $data
+     * @param array<string,array<int,string>> $shorterKeys <p>see "shorterKeysOfPaths()"</p>
+     *
+     * @return array<array-key,array<int,list<string>>>
+     *                                                  <p>The paths by key and by their number of segments.</p>
+     */
+    private function pathsAfterKey(array $data, array $shorterKeys): array
+    {
+        $keys = \array_keys($data);
+        $positions = \array_flip($keys);
+        $pathsAfterKey = [];
+        foreach ($shorterKeys as $path => $shorterKeysOfPath) {
+            $segments = \explode($this->pathSeparator, $path);
+            $lastPosition = $positions[$path];
+            foreach ($shorterKeysOfPath as $depth => $key) {
+                if ($positions[$key] < $positions[$path]) {
+                    continue;
+                }
+
+                if ($this->hasSegments($data[$key], $segments, $depth)) {
+                    continue 2;
+                }
+
+                $lastPosition = \max($lastPosition, $positions[$key]);
+            }
+
+            $pathsAfterKey[$keys[$lastPosition]][\count($segments)][] = $path;
+        }
+
+        return $pathsAfterKey;
+    }
+
+    /**
+     * Check if a value has an entry at the rest of a path, see "entryOf()".
+     *
+     * @param mixed    $value
+     * @param string[] $segments <p>All segments of the path.</p>
+     * @param int      $depth    <p>The first segment of the rest.</p>
+     *
+     * @return bool
+     */
+    private function hasSegments($value, array $segments, int $depth): bool
+    {
+        $entry = [$value];
+        for ($i = $depth; $entry !== null && isset($segments[$i]); ++$i) {
+            $entry = $this->entryOf($entry[0], $segments[$i], true);
+        }
+
+        return $entry !== null;
+    }
+
+    /**
+     * Get all keys with a path for which the array also has a shorter key, with the number of segments of the shorter
+     * key: ['a.b' => 2, 'a' => 1] gives ['a.b' => [1 => 'a']].
+     *
+     * @param array<array-key,mixed> $data
+     *
+     * @return array<string,array<int,string>>
+     */
+    private function shorterKeysOfPaths(array $data): array
+    {
+        $shorterKeys = [];
+        if (!$this->pathSeparator) {
+            return $shorterKeys;
+        }
+
+        foreach ($data as $path => $value) {
+            if (!\is_string($path)) {
+                continue;
+            }
+
+            $position = \strpos($path, $this->pathSeparator);
+            for ($depth = 1; $position !== false; ++$depth) {
+                $key = \substr($path, 0, $position);
+                if (\array_key_exists($key, $data)) {
+                    $shorterKeys[$path][$depth] = $key;
+                }
+
+                $position = \strpos($path, $this->pathSeparator, $position + \strlen($this->pathSeparator));
+            }
+        }
+
+        return $shorterKeys;
+    }
+
+    /**
+     * Check if something that is no array is in the way of a path.
+     *
+     * @param string $path
+     *
+     * @return bool
+     */
+    private function isPathBlocked(string $path): bool
+    {
+        if (!$this->pathSeparator) {
+            return false;
+        }
+
+        $container = $this->array;
+        foreach (\explode($this->pathSeparator, $path, -1) as $segment) {
+            $container = $container[$segment] ?? null;
+            if (!\is_array($container)) {
+                return $container !== null;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Read a property. PHP raises an "\Error" if it is not accessible or not initialized.
      *
      * @param object $object
@@ -8379,13 +8576,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        foreach ($data as $key => &$valueInner) {
-            $this->internalSet(
-                $key,
-                $valueInner,
-                $checkPropertiesInConstructor
-            );
-        }
+        $this->internalSetAll($data, $checkPropertiesInConstructor);
     }
 
     /**
