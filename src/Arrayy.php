@@ -439,9 +439,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * </code>
      *
      * <p>
-     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see Countable}.
-     * The interface has exactly one method, {@see Countable::count()}, which returns the return value for the count()
-     * function. Please see the {@see Array} section of the manual for a detailed explanation of how arrays are
+     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see \Countable}.
+     * The interface has exactly one method, {@see \Countable::count()}, which returns the return value for the count()
+     * function. Please see the {@see \Array} section of the manual for a detailed explanation of how arrays are
      * implemented and used in PHP.
      * </p>
      *
@@ -4910,8 +4910,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the next nth keys and values from the array.
      *
-     * @param int $step
+     * @param int $step   <p>1 or more</p>
      * @param int $offset
+     *
+     * @throws \InvalidArgumentException if $step is below 1
      *
      * @return static
      *                <p>(Immutable)</p>
@@ -4921,6 +4923,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function nth(int $step, int $offset = 0): self
     {
+        if ($step < 1) {
+            throw new \InvalidArgumentException('The $step parameter can only contain positive values.');
+        }
+
         $arrayFunction = function () use ($step, $offset): \Generator {
             $position = 0;
             foreach ($this->getGenerator() as $key => $value) {
@@ -6486,9 +6492,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * Counts all elements in an array, or something in an object.
      *
      * <p>
-     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see Countable}.
-     * The interface has exactly one method, {@see Countable::count()}, which returns the return value for the count()
-     * function. Please see the {@see Array} section of the manual for a detailed explanation of how arrays are
+     * For objects, if you have SPL installed, you can hook into count() by implementing interface {@see \Countable}.
+     * The interface has exactly one method, {@see \Countable::count()}, which returns the return value for the count()
+     * function. Please see the {@see \Array} section of the manual for a detailed explanation of how arrays are
      * implemented and used in PHP.
      * </p>
      *
@@ -6819,8 +6825,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
      * </code>
      *
-     * @param int  $numberOfPieces
+     * @param int  $numberOfPieces <p>1 or more</p>
      * @param bool $keepKeys
+     *
+     * @throws \InvalidArgumentException if $numberOfPieces is below 1
      *
      * @return static
      *                <p>(Immutable)</p>
@@ -6830,6 +6838,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function split(int $numberOfPieces = 2, bool $keepKeys = false): self
     {
+        if ($numberOfPieces < 1) {
+            throw new \InvalidArgumentException('The $numberOfPieces parameter can only contain positive values.');
+        }
+
         if ($keepKeys) {
             $generator = function () use ($numberOfPieces) {
                 $carry = [];
@@ -6920,7 +6932,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Swap two values between positions by key.
+     * Swap two values between positions by key. If one of the keys does not exist, nothing is swapped.
      *
      * EXAMPLE: <code>
      * a(['a' => 1, 'b' => ''])->swap('a', 'b'); // Arrayy[['a' => '', 'b' => 1]]
@@ -6939,7 +6951,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         $array = $this->toArray();
 
-        list($array[$swapA], $array[$swapB]) = [$array[$swapB], $array[$swapA]];
+        if (\array_key_exists($swapA, $array) && \array_key_exists($swapB, $array)) {
+            list($array[$swapA], $array[$swapB]) = [$array[$swapB], $array[$swapA]];
+        }
 
         return static::create(
             $array,
@@ -7020,7 +7034,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * Convert the current array to JSON.
      *
      * EXAMPLE: <code>
-     * a(['bar', ['foo']])->toJson(); // '["bar",{"1":"foo"}]'
+     * a(['bar', ['foo']])->toJson(); // '["bar",["foo"]]'
      * </code>
      *
      * @param int $options [optional] <p>e.g. JSON_PRETTY_PRINT</p>

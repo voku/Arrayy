@@ -2992,7 +2992,7 @@ __nothing__
 Get the next nth keys and values from the array.
 
 **Parameters:**
-- `int $step`
+- `int $step <p>1 or more</p>`
 - `int $offset`
 
 **Return:**
@@ -4036,7 +4036,7 @@ a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 </code>
 
 **Parameters:**
-- `int $numberOfPieces`
+- `int $numberOfPieces <p>1 or more</p>`
 - `bool $keepKeys`
 
 **Return:**
@@ -4062,7 +4062,7 @@ __nothing__
 
 ## swap(int|string $swapA, int|string $swapB): static
 <a href="#voku-php-readme-class-methods">↑</a>
-Swap two values between positions by key.
+Swap two values between positions by key. If one of the keys does not exist, nothing is swapped.
 
 EXAMPLE: <code>
 a(['a' => 1, 'b' => ''])->swap('a', 'b'); // Arrayy[['a' => '', 'b' => 1]]
@@ -4097,7 +4097,7 @@ alias for "getArray()"
 Convert the current array to JSON.
 
 EXAMPLE: <code>
-a(['bar', ['foo']])->toJson(); // '["bar",{"1":"foo"}]'
+a(['bar', ['foo']])->toJson(); // '["bar",["foo"]]'
 </code>
 
 **Parameters:**

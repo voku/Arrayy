@@ -7050,9 +7050,58 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $result);
     }
 
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testNth(\Closure $create): void
+    {
+        $array = ['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 5];
+
+        static::assertSame($array, $create($array)->nth(1)->toArray());
+        static::assertSame(['a' => 1, 'c' => 3, 'e' => 5], $create($array)->nth(2)->toArray());
+        static::assertSame(['b' => 2, 'd' => 4], $create($array)->nth(2, 1)->toArray());
+        static::assertSame(['a' => 1], $create($array)->nth(9)->toArray());
+        static::assertSame([], $create([])->nth(2)->toArray());
+    }
+
+    /**
+     * @return array<string, array{0: \Closure(A<int, int, array<int, int>>): mixed, 1: string}>
+     */
+    public function stepOrNumberOfPiecesBelowOneProvider(): array
+    {
+        return [
+            'nth(0)'          => [static fn (A $arrayy): A => $arrayy->nth(0), '$step'],
+            'nth(-2)'         => [static fn (A $arrayy): A => $arrayy->nth(-2), '$step'],
+            'split(0)'        => [static fn (A $arrayy): A => $arrayy->split(0), '$numberOfPieces'],
+            'split(-2)'       => [static fn (A $arrayy): A => $arrayy->split(-2), '$numberOfPieces'],
+            'split(0, true)'  => [static fn (A $arrayy): A => $arrayy->split(0, true), '$numberOfPieces'],
+            'split(-2, true)' => [static fn (A $arrayy): A => $arrayy->split(-2, true), '$numberOfPieces'],
+        ];
+    }
+
+    /**
+     * The call itself fails, not a later read of the lazy result.
+     *
+     * @dataProvider stepOrNumberOfPiecesBelowOneProvider
+     */
+    public function testStepOrNumberOfPiecesBelowOne(\Closure $call, string $parameter): void
+    {
+        foreach ([[1, 2, 3], []] as $array) {
+            try {
+                $call(A::create($array));
+                static::fail('An InvalidArgumentException was expected.');
+            } catch (\InvalidArgumentException $exception) {
+                static::assertSame('The ' . $parameter . ' parameter can only contain positive values.', $exception->getMessage());
+            }
+        }
+    }
+
     public function testSplit(): void
     {
         self::assertArrayy(A::create()->split());
+
+        // 1 is a valid value
+        static::assertSame(['a', 'b'], \array_merge(...A::create(['a', 'b'])->split(1)->toArray()));
 
         static::assertSame(
             A::create([['a', 'b'], ['c', 'd']])->getArray(),
@@ -7291,6 +7340,23 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         );
 
         static::assertSame($arrayyResult->toString(), $arrayy->swap('value', 'when')->toString());
+    }
+
+    /**
+     * @dataProvider lazyArrayyProvider
+     */
+    public function testSwapWithMissingKey(\Closure $create): void
+    {
+        $array = ['a' => 1, 'b' => null, 'c' => ['id' => 2]];
+
+        foreach ([['a', 'x'], ['x', 'a'], ['x', 'y'], ['x', 'x'], ['c', 7]] as [$swapA, $swapB]) {
+            $arrayy = $create($array);
+            static::assertSame($array, $arrayy->swap($swapA, $swapB)->toArray(), $swapA . ' <-> ' . $swapB);
+            static::assertSame($array, $arrayy->toArray());
+        }
+
+        // a key with the value null exists
+        static::assertSame(['a' => null, 'b' => 1, 'c' => ['id' => 2]], $create($array)->swap('a', 'b')->toArray());
     }
 
     /**
