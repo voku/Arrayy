@@ -34,6 +34,17 @@ jobs:
           extensions: zip
           tools: composer
 
+      # The repository has no composer.lock. Write it first: the cache key below is made from it.
+      - name: Resolve dependencies
+        run: |
+          if [[ "${{ matrix.composer }}" == "lowest" ]]; then
+            composer update --no-install --no-interaction --prefer-lowest --prefer-stable
+          fi;
+
+          if [[ "${{ matrix.composer }}" == "basic" ]]; then
+            composer update --no-install --no-interaction
+          fi;
+
       - name: Determine composer cache directory
         id: composer-cache
         run: echo "directory=$(composer config cache-dir)" >> $GITHUB_OUTPUT
@@ -46,16 +57,7 @@ jobs:
           restore-keys: ${{ matrix.php }}-composer-
 
       - name: Install dependencies
-        run: |
-          if [[ "${{ matrix.composer }}" == "lowest" ]]; then
-            composer update --prefer-dist --no-interaction --prefer-lowest --prefer-stable
-          fi;
-
-          if [[ "${{ matrix.composer }}" == "basic" ]]; then
-            composer update --prefer-dist --no-interaction
-          fi;
-
-          composer dump-autoload -o
+        run: composer install --prefer-dist --no-interaction --optimize-autoloader
 
       - name: Run tests
         run: |
@@ -158,6 +160,9 @@ jobs:
           extensions: zip
           tools: composer
 
+      - name: Resolve dependencies
+        run: composer update --no-install --no-interaction
+
       - name: Determine composer cache directory
         id: composer-cache
         run: echo "directory=$(composer config cache-dir)" >> $GITHUB_OUTPUT
@@ -170,9 +175,7 @@ jobs:
           restore-keys: 8.3-composer-
 
       - name: Install dependencies
-        run: |
-          composer install --prefer-dist --no-interaction
-          composer dump-autoload -o
+        run: composer install --prefer-dist --no-interaction --optimize-autoloader
 
       - name: Install Infection
         run: |
