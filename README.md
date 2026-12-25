@@ -4076,7 +4076,7 @@ a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 
 ## `stripEmpty(): static`
 <a href="#voku-php-readme-class-methods">↑</a>
-Strip all empty items from the current array.
+Strip all empty items from the current array. A nested array is only removed if it has no elements.
 
 EXAMPLE: <code>
 a(['a' => 1, 'b' => ''])->stripEmpty(); // Arrayy[['a' => 1]]
