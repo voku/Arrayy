@@ -4032,7 +4032,7 @@ var_dump($under); // Arrayy[1, 3, 5, 2, 4]
 Split an array into pieces with the given number of elements. The last piece can have fewer.
 
 EXAMPLE: <code>
-a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
+a(['a' => 1, 'b' => 2, 'c' => 3])->split(2, true); // Arrayy[['a' => 1, 'b' => 2], ['c' => 3]]
 </code>
 
 **Parameters:**

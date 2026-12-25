@@ -7100,6 +7100,9 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
     {
         self::assertArrayy(A::create()->split());
 
+        static::assertSame([['a'], ['b']], A::create(['a', 'b'])->split(1)->toArray());
+        static::assertSame([['x' => 'a'], ['y' => 'b']], A::create(['x' => 'a', 'y' => 'b'])->split(1, true)->toArray());
+
         static::assertSame(
             A::create([['a', 'b'], ['c', 'd']])->getArray(),
             A::create(['a', 'b', 'c', 'd'])->split()->getArray()
