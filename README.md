@@ -4029,14 +4029,14 @@ var_dump($under); // Arrayy[1, 3, 5, 2, 4]
 
 ## split(int $numberOfPieces, bool $keepKeys): static
 <a href="#voku-php-readme-class-methods">↑</a>
-Split an array in the given amount of pieces.
+Split an array into pieces with the given number of elements. The last piece can have fewer.
 
 EXAMPLE: <code>
 a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 </code>
 
 **Parameters:**
-- `int $numberOfPieces <p>1 or more</p>`
+- `int $numberOfPieces <p>The number of elements per piece, 1 or more.</p>`
 - `bool $keepKeys`
 
 **Return:**
@@ -4097,7 +4097,7 @@ alias for "getArray()"
 Convert the current array to JSON.
 
 EXAMPLE: <code>
-a(['bar', ['foo']])->toJson(); // '["bar",{"1":"foo"}]'
+a(['bar', ['foo']])->toJson(); // '["bar",["foo"]]'
 </code>
 
 **Parameters:**
