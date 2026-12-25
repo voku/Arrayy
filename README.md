@@ -116,6 +116,32 @@ $arrayy->Lars = array('lastname' => 'Müller');
 $arrayy->Lars->lastname; // 'Müller'
 ```
 
+### Keys with a dot
+
+A dot in a key is a path, also in an array that you pass to `new Arrayy()` or `create()`: the key `'a.b'` on the first level becomes `['a' => ['b' => …]]`.
+
+`createFromGeneratorFunction()` and `createByReference()` keep the key `'a.b'`, until a method builds a new object from an array. So `filter()` and `map()` keep it, but `stripEmpty()` and `mergeAppendKeepIndex()` nest it. `get('a.b')` finds the value in both cases.
+
+To always keep such keys, extend the class and set a separator that none of your keys contains. `changeSeparator()` is not enough: the constructor has already read the keys, and the new object that `stripEmpty()` returns uses the dot again.
+
+```php
+use Arrayy\Arrayy as A;
+
+class SlashArrayy extends A
+{
+    protected $pathSeparator = '/';
+}
+
+$data = ['a.b' => 1, 'c' => ''];
+$lazy = A::createFromGeneratorFunction(static function () use ($data) { yield from $data; });
+
+(new A($data))->getArray();                         // ['a' => ['b' => 1], 'c' => '']
+$lazy->filter()->getArray();                        // ['a.b' => 1]
+$lazy->stripEmpty()->getArray();                    // ['a' => ['b' => 1]]
+(new SlashArrayy($data))->stripEmpty()->getArray(); // ['a.b' => 1]
+(new SlashArrayy(['a' => ['b' => 1]]))->get('a/b'); // 1
+```
+
 ## PhpDoc array-shape / property checking
 
 The library offers type checking for phpdoc array-shape annotations, legacy `@property` phpdoc-class-comments, and native declared properties. Prefer the array-shape form because it can reuse the `Arrayy` template for IDE autocompletion and static-analysis support. `meta()` is also understood by PHPStan, so `meta()`-derived keys such as `$userMeta->city` and `$cityMeta->name` keep precise literal-string information during static analysis. When you want PHPStan to check reads precisely, prefer array-like access with literal keys (for example `$user['lastName']`) or narrowed `meta()` keys on these array-shape-based models. Do not combine array-shape annotations and `@property` tags on the same model.

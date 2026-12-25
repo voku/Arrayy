@@ -1,5 +1,11 @@
 # Changelog
 
+### 7.13.1 (unreleased)
+
+#### Documentation
+
+- The README explains when a key with a dot is nested and when it is kept. `new Arrayy(['a.b' => 1])` gives `['a' => ['b' => 1]]`. To keep the key `'a.b'`, extend the class and set another separator.
+
 ### 7.13.0 (2026-12-25)
 
 #### Compatibility
