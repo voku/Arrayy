@@ -2992,7 +2992,7 @@ __nothing__
 Get the next nth keys and values from the array.
 
 **Parameters:**
-- `int $step`
+- `int $step <p>1 or more</p>`
 - `int $offset`
 
 **Return:**
@@ -4036,7 +4036,7 @@ a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
 </code>
 
 **Parameters:**
-- `int $numberOfPieces`
+- `int $numberOfPieces <p>1 or more</p>`
 - `bool $keepKeys`
 
 **Return:**

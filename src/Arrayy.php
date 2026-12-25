@@ -4910,8 +4910,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     /**
      * Get the next nth keys and values from the array.
      *
-     * @param int $step
+     * @param int $step   <p>1 or more</p>
      * @param int $offset
+     *
+     * @throws \InvalidArgumentException if $step is below 1
      *
      * @return static
      *                <p>(Immutable)</p>
@@ -4921,6 +4923,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function nth(int $step, int $offset = 0): self
     {
+        if ($step < 1) {
+            throw new \InvalidArgumentException('The $step parameter can only contain positive values.');
+        }
+
         $arrayFunction = function () use ($step, $offset): \Generator {
             $position = 0;
             foreach ($this->getGenerator() as $key => $value) {
@@ -6819,8 +6825,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * a(['a' => 1, 'b' => 2])->split(2, true); // Arrayy[['a' => 1], ['b' => 2]]
      * </code>
      *
-     * @param int  $numberOfPieces
+     * @param int  $numberOfPieces <p>1 or more</p>
      * @param bool $keepKeys
+     *
+     * @throws \InvalidArgumentException if $numberOfPieces is below 1
      *
      * @return static
      *                <p>(Immutable)</p>
@@ -6830,6 +6838,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function split(int $numberOfPieces = 2, bool $keepKeys = false): self
     {
+        if ($numberOfPieces < 1) {
+            throw new \InvalidArgumentException('The $numberOfPieces parameter can only contain positive values.');
+        }
+
         if ($keepKeys) {
             $generator = function () use ($numberOfPieces) {
                 $carry = [];
