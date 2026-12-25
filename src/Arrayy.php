@@ -6888,8 +6888,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                     continue;
                 }
 
-                if (\is_array($item) || $item instanceof self) {
-                    $keep = \count($item) > 0;
+                if ($item instanceof self) {
+                    // Not "count()": it moves the position of a nested object with lazy data.
+                    $keep = !$item->isEmpty();
+                } elseif (\is_array($item)) {
+                    $keep = $item !== [];
                 } else {
                     // An object without a text form is always kept.
                     $keep = (\is_object($item) && !$item instanceof \Stringable) || (bool) \trim((string) $item);

@@ -7471,6 +7471,15 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
 
         // PHPUnit turns a warning such as "Array to string conversion" into a failure.
         static::assertSame($keep, (new A($remove + $keep))->stripEmpty()->getArray());
+
+        // The check does not move the position of a nested object with lazy data.
+        $lazy = A::createFromGeneratorFunction(static function () {
+            yield 'x' => 1;
+            yield 'y' => 2;
+        });
+        static::assertSame(['a' => $lazy], (new A(['a' => $lazy, 'b' => '']))->stripEmpty()->getArray());
+        static::assertSame('x', $lazy->key());
+        static::assertSame(1, $lazy->current());
     }
 
     public function testSwap(): void
