@@ -44,6 +44,7 @@ final class InstanceTypeTest extends TestCase
     public function testWrongValue(): void
     {
         $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('expected to be of type {Arrayy\Type\TypeInterface}');
 
         \Arrayy\Type\InstancesCollection::construct(
             TypeInterface::class,

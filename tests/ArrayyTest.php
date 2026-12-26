@@ -7708,6 +7708,33 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame(2, $object->getHidden());
     }
 
+    public function testInternalPropertiesAreNoData(): void
+    {
+        $nested = new class(['kept' => 7]) extends A {
+            /** @var int */
+            public $open = 5;
+
+            /** @var int */
+            protected $hidden = 6;
+        };
+
+        foreach (['array', 'properties', 'pathSeparator', 'iteratorClass', 'hidden', 'nope'] as $key) {
+            $arrayy = new A(['p' => $nested, 'q' => new A(['kept' => 7])]);
+
+            foreach (['p.' . $key, 'q.' . $key] as $path) {
+                static::assertSame('fallback', $arrayy->get($path, 'fallback'), $path);
+                static::assertFalse($arrayy->has($path), $path);
+                static::assertFalse(isset($arrayy[$path]), $path);
+            }
+
+            static::assertSame('fallback', (new A([['p' => $nested]]))->get('*.p.' . $key, 'fallback'), $key);
+        }
+
+        static::assertSame(5, $arrayy->get('p.open'));
+        static::assertSame(7, $arrayy->get('p.kept'));
+        static::assertSame('data', (new A(['p' => new A(['array' => 'data'])]))->get('p.array'));
+    }
+
     public function testGetWithAStarInATypedCollection(): void
     {
         $create = static function (string $name): \stdClass {

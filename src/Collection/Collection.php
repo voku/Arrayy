@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Arrayy\Collection;
 
+use Arrayy\Arrayy;
 use Arrayy\ArrayyIterator;
+use Arrayy\Type\InstanceCollection;
+use Arrayy\Type\InstancesCollection;
 use Arrayy\Type\TypeInterface;
 use Arrayy\TypeCheck\TypeCheckArray;
 use Arrayy\TypeCheck\TypeCheckInterface;
@@ -178,6 +181,78 @@ class Collection extends AbstractCollection
     public function getType()
     {
         return $this->properties;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function internalCreate(
+        $data = [],
+        string $iteratorClass = ArrayyIterator::class,
+        bool $checkPropertiesInConstructor = true
+    ): Arrayy {
+        $type = $this->getTypeForNewObject();
+        if ($type === null) {
+            return parent::internalCreate($data, $iteratorClass, $checkPropertiesInConstructor);
+        }
+
+        return new static( // @phpstan-ignore new.static
+            $data,
+            $iteratorClass,
+            $checkPropertiesInConstructor,
+            $type
+        );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function internalGetArray(&$data)
+    {
+        if (
+            !$data instanceof \Traversable
+            ||
+            $data instanceof \ArrayObject
+            ||
+            $this->getTypeForNewObject() === null
+        ) {
+            return parent::internalGetArray($data);
+        }
+
+        // The parent creates a new object to read and to check the values, but without the type of this object.
+        if ($data instanceof \Generator) {
+            return $this->internalCreate(\iterator_to_array($data, true))->toArray();
+        }
+
+        $collection = $this->internalCreate();
+        $collection->internalSetAllFromObject($data);
+
+        return $collection->toArray();
+    }
+
+    /**
+     * @return TypeInterface|null
+     *                            <p>The type, if a new object needs it as a parameter, or null if the class itself
+     *                            knows how to create an object.</p>
+     */
+    private function getTypeForNewObject(): ?TypeInterface
+    {
+        $type = $this->getType();
+        if ($type !== $this->properties || !$type instanceof TypeInterface) {
+            return null; // The class itself knows its type.
+        }
+
+        // The last parameter can be something else in an own class, and "create()" can do more.
+        $constructorClass = (new \ReflectionMethod($this, '__construct'))->class;
+        if (
+            !\in_array($constructorClass, [self::class, InstanceCollection::class, InstancesCollection::class], true)
+            ||
+            (new \ReflectionMethod($this, 'create'))->class !== AbstractCollection::class
+        ) {
+            return null;
+        }
+
+        return $type;
     }
 
     /**
