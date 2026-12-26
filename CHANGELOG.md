@@ -10,6 +10,7 @@
   - `InstancesCollection`: also `InstancesCollection::construct()` was a `TypeError`, although the README shows it.
   - `DetectFirstValueTypeCollection`: the result of methods like `filter()` and `map()` had an internal `\Closure` in it, and not the values.
 - `Collection::construct()` works with a generator or an iterator as data.
+- `get()`, `has()` and `isset()` no longer find internal properties of a nested `Arrayy` object: `a(['p' => a(['x' => 1])])->get('p.array')` gives the fallback. It gave the data of the nested object.
 - `filterBy()` and `findBy()` work for typed collections of arrays or objects. They were a `TypeError`, because every array was checked against the type of the collection.
 
 #### Changed

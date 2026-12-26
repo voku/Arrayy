@@ -7958,6 +7958,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         if (\is_object($container) && \property_exists($container, $segment)) {
+            if ($container instanceof self && !(new \ReflectionProperty($container, $segment))->isPublic()) {
+                return null; // e.g. "array" or "properties", they can be read here, but they are no data
+            }
+
             try {
                 return [$this->readProperty($container, $segment)];
             } catch (\Error $e) {
