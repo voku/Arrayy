@@ -70,6 +70,17 @@ $arrayy->get('Lars'); // ['lastname' => 'Moelleken']
 $arrayy->get('Lars.lastname'); // 'Moelleken'
 ```
 
+With a `*` at the beginning of the path, you get the value from every element:
+
+```php
+$arrayy = new A([
+    ['user' => ['name' => 'Lars']],
+    ['user' => ['name' => 'Sven']],
+]);
+
+$arrayy->get('*.user.name'); // Arrayy['Lars', 'Sven']
+```
+
 ### Access via "array"-syntax:
 
 ```php

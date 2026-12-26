@@ -2988,10 +2988,14 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      * $arrayy['user']['lastname']; // Moelleken
      * $arrayy['user.lastname']; // Moelleken
      * $arrayy['user.firstname']; // Lars
+     * // ---
+     * $arrayy = a([['user' => ['name' => 'Lars']], ['user' => ['name' => 'Sven']]]);
+     * $arrayy->get('*.user.name'); // Arrayy['Lars', 'Sven']
      * </code>
      *
      * @param int|string $key
-     *                                   <p>The key to look for.</p>
+     *                                   <p>The key to look for. A path that starts with "*" gets the value from every
+     *                                   element.</p>
      * @param mixed      $fallback
      *                                   <p>Value to fallback to.</p>
      * @param array|null $array
@@ -3083,48 +3087,9 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 }
 
                 if ($segments[0] === '*') {
-                    $segmentsTmp = $segments;
-                    unset($segmentsTmp[0]);
-                    $keyTmp = \implode('.', $segmentsTmp);
-                    $returnTmp = static::create(
-                        [],
-                        $this->iteratorClass,
-                        false
-                    );
-                    foreach ($this->getAll() as $dataTmp) {
-                        if ($dataTmp instanceof self) {
-                            $returnTmp->add($dataTmp->get($keyTmp));
-
-                            continue;
-                        }
-
-                        if (
-                            (
-                                \is_array($dataTmp)
-                                ||
-                                $dataTmp instanceof \ArrayAccess
-                            )
-                            &&
-                            isset($dataTmp[$keyTmp])
-                        ) {
-                            $returnTmp->add($dataTmp[$keyTmp]);
-
-                            continue;
-                        }
-
-                        if (
-                            \is_object($dataTmp) === true
-                            &&
-                            \property_exists($dataTmp, $keyTmp)
-                        ) {
-                            $returnTmp->add($dataTmp->{$keyTmp});
-
-                            continue;
-                        }
-                    }
-
-                    if ($returnTmp->count() > 0) {
-                        return $returnTmp;
+                    $values = $this->getFromElements($usedArray, \array_slice($segments, 1));
+                    if ($values->count() > 0) {
+                        return $values;
                     }
                 }
 
@@ -8023,6 +7988,84 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         return null;
+    }
+
+    /**
+     * Get the value at a path from every element, for a path that starts with "*".
+     *
+     * An element without this value is left out, only an "Arrayy"-element gives null for it.
+     *
+     * @param array<array-key,mixed> $elements
+     * @param string[]               $segments <p>The path after the "*".</p>
+     *
+     * @return static
+     */
+    private function getFromElements(array $elements, array $segments): self
+    {
+        $return = static::create([], $this->iteratorClass, false);
+
+        // The values are not from the first level of this object, so its types do not count for them.
+        $properties = $return->properties;
+        $return->properties = [];
+
+        $path = \implode($this->pathSeparator, $segments);
+        $isNested = \count($segments) > 1;
+        foreach ($elements as $element) {
+            if ($element instanceof self) {
+                // An element can have its own separator.
+                $elementSeparator = $element->pathSeparator ?: '.';
+                $return->add(
+                    $element->get(
+                        $isNested && $elementSeparator !== $this->pathSeparator
+                            ? \implode($elementSeparator, $segments)
+                            : $path
+                    )
+                );
+
+                continue;
+            }
+
+            $entry = $this->entryOf($element, $path, false);
+            if ($entry === null && $isNested) {
+                $entry = $this->entryOfElement($element, $segments);
+            }
+
+            if ($entry !== null) {
+                $return->add($entry[0]);
+            }
+        }
+
+        $return->properties = $properties;
+
+        return $return;
+    }
+
+    /**
+     * Get the entry at a path of one element, the path can start with "*" again.
+     *
+     * @param mixed    $element
+     * @param string[] $segments <p>Two or more segments.</p>
+     *
+     * @return array{0: mixed}|null
+     */
+    private function entryOfElement($element, array $segments): ?array
+    {
+        $entry = [$element];
+        foreach ($segments as $segment) {
+            $entry = $this->entryOf($entry[0], $segment, false);
+            if ($entry === null) {
+                break;
+            }
+        }
+
+        if ($entry === null && $segments[0] === '*' && \is_array($element)) {
+            $values = $this->getFromElements($element, \array_slice($segments, 1));
+            if ($values->count() > 0) {
+                return [$values];
+            }
+        }
+
+        return $entry;
     }
 
     /**
