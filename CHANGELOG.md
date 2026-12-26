@@ -1,6 +1,6 @@
 # Changelog
 
-### 7.13.6 (unreleased)
+### 7.13.6 (2026-12-26)
 
 #### Fixed
 
