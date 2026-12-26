@@ -578,6 +578,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $return = new $iterator($this->toArray());
         \assert($return instanceof \Iterator);
 
+        if ($return instanceof ArrayyIterator) {
+            $return->internalSetClassIfMissing(static::class, $this->getTypeForNewObject());
+        }
+
         return $return;
     }
 

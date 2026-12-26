@@ -1,5 +1,11 @@
 # Changelog
 
+### 7.13.6 (unreleased)
+
+#### Fixed
+
+- `foreach` works with an own iterator class that extends `ArrayyIterator` if the array has nested arrays (PR #228). It was an `Error: Class "" not found`, also for `new ArrayyIterator($array)` without a class.
+
 ### 7.13.5 (2026-12-26)
 
 #### Fixed
