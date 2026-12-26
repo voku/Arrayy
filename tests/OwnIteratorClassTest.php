@@ -20,6 +20,9 @@ final class OwnIteratorClassTest extends TestCase
      */
     public static function iteratorProvider(): array
     {
+        $withoutConstructor = new class() extends ArrayyIterator {
+        };
+
         $withOwnConstructor = new class([], true) extends ArrayyIterator {
             /** @var mixed */
             public $option;
@@ -46,7 +49,7 @@ final class OwnIteratorClassTest extends TestCase
         };
 
         return [
-            'no constructor'             => [\get_class(new class() extends ArrayyIterator {})],
+            'no constructor'             => [\get_class($withoutConstructor)],
             'own constructor'            => [\get_class($withOwnConstructor)],
             'without parent constructor' => [\get_class($withoutParentConstructor)],
         ];
