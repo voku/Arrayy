@@ -80,7 +80,7 @@ final class DetectFirstValueTypeCollection extends Collection implements TypeInt
         }
 
         $return = parent::internalCreate($data, $iteratorClass, $checkPropertiesInConstructor);
-        if ($data === []) {
+        if ($return->isEmpty()) {
             $return->getTypeHelper = $this->getTypeHelper;
             $return->properties = $this->properties;
         }

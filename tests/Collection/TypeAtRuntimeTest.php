@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Arrayy\tests\Collection;
 
 use Arrayy\Arrayy;
+use Arrayy\ArrayyIterator;
 use Arrayy\Collection\Collection;
 use Arrayy\Type\DetectFirstValueTypeCollection;
 use Arrayy\Type\InstanceCollection;
@@ -104,6 +105,7 @@ final class TypeAtRuntimeTest extends TestCase
 
         // ... and an empty result has the type from before.
         static::assertSame([3], $collection->filter(static fn () => false)->add(3)->getArray());
+        static::assertSame([3], $collection->filter(static fn () => false)->invoke('strval')->add(3)->getArray());
     }
 
     public function testDataFromAnIterator(): void
@@ -147,6 +149,56 @@ final class TypeAtRuntimeTest extends TestCase
 
         static::assertSame([$data[1]], Collection::construct('array', $data)->filterBy('name', 'b')->getArray());
         static::assertSame([['x' => 2]], (new IntArrayCollection([['x' => 1], ['x' => 2]]))->filterBy('x', 2)->getArray());
+    }
+
+    public function testExchangeArray(): void
+    {
+        $collection = Collection::construct('int', [1]);
+        static::assertSame([2, 3], $collection->exchangeArray(new \ArrayIterator([2, 3])));
+        static::assertSame([4], $collection->exchangeArray((static function () {
+            yield 4;
+        })()));
+
+        $this->expectException(\TypeError::class);
+        $collection->exchangeArray(new \ArrayIterator(['text']));
+    }
+
+    /**
+     * The last parameter of an own constructor can be something else than the type.
+     */
+    public function testOwnConstructorAndOwnCreate(): void
+    {
+        $withLabel = new class([1, 2, 3]) extends Collection {
+            /** @var mixed */
+            public $label;
+
+            /**
+             * @param mixed $data
+             * @param mixed $label
+             */
+            public function __construct($data = [], ?string $iteratorClass = null, ?bool $check = null, $label = 'numbers')
+            {
+                $this->label = $label;
+                parent::__construct($data, $iteratorClass, $check, self::convertIntoTypeCheckArray('int'));
+            }
+        };
+        $result = $withLabel->filter(static fn ($value) => $value > 1);
+        static::assertSame('numbers', $result->label);
+        static::assertSame([1 => 2, 2 => 3, 3 => 4], $result->add(4)->getArray());
+
+        $class = new class() extends Collection {
+            /** @var string */
+            public $createdBy = '';
+
+            public static function create($data = [], string $iteratorClass = ArrayyIterator::class, bool $checkPropertiesInConstructor = true)
+            {
+                $return = parent::create($data, $iteratorClass, $checkPropertiesInConstructor);
+                $return->createdBy = 'own create()';
+
+                return $return;
+            }
+        };
+        static::assertSame('own create()', $class::construct('int', [1, 2])->filter()->createdBy);
     }
 
     public function testOwnClassThatExtendsCollection(): void

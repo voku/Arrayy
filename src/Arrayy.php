@@ -1897,9 +1897,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         /**
          * @psalm-suppress ImpureMethodCall - object is already re-created
          */
-        foreach (self::partsWithUniqueKeys($object instanceof self ? $object->getGenerator() : $object) as $data) {
-            $arrayy->internalSetAll($data, true);
-        }
+        $arrayy->internalSetAllFromObject($object);
 
         return $arrayy;
     }
@@ -8072,33 +8070,6 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     }
 
     /**
-     * Split the values of an iterator, so that no part has the same key more than once: a later value has to replace
-     * the first one.
-     *
-     * @param \Traversable<mixed,mixed> $iterable
-     *
-     * @return \Generator<int,array<array-key,mixed>>
-     */
-    private static function partsWithUniqueKeys(\Traversable $iterable): \Generator
-    {
-        $part = [];
-        foreach ($iterable as $key => $value) {
-            if ($key === null) {
-                continue;
-            }
-
-            if (\array_key_exists($key, $part)) {
-                yield $part;
-                $part = [];
-            }
-
-            $part[$key] = $value;
-        }
-
-        yield $part;
-    }
-
-    /**
      * Set all values of an array.
      *
      * A key with a path and a shorter key keep the values of each other, in any order:
@@ -8138,6 +8109,31 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 $this->internalSetOrKeepKey($path, $data[$path], $checkProperties);
             }
         }
+    }
+
+    /**
+     * Set all values of an iterator.
+     *
+     * @param \Traversable<mixed,mixed> $object
+     */
+    protected function internalSetAllFromObject(\Traversable $object): void
+    {
+        $data = [];
+        foreach ($object instanceof self ? $object->getGenerator() : $object as $key => $value) {
+            if ($key === null) {
+                continue;
+            }
+
+            if (\array_key_exists($key, $data)) {
+                // An iterator can have the same key again, then the later value replaces the first one.
+                $this->internalSetAll($data, true);
+                $data = [];
+            }
+
+            $data[$key] = $value;
+        }
+
+        $this->internalSetAll($data, true);
     }
 
     /**
@@ -8438,23 +8434,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
 
             if ($data instanceof \Generator) {
-                return \iterator_to_array($data, true);
+                return static::createFromGeneratorImmutable($data)->toArray();
             }
 
             if ($data instanceof \Traversable) {
-                $parts = \iterator_to_array(self::partsWithUniqueKeys($data), false);
-                if (\count($parts) === 1) {
-                    return $parts[0];
-                }
-
-                // Not "static": the types are checked later, here it is only about the values.
-                $values = new self();
-                $values->pathSeparator = $this->pathSeparator;
-                foreach ($parts as $part) {
-                    $values->internalSetAll($part, false);
-                }
-
-                return $values->toArray();
+                return static::createFromObject($data)->toArray();
             }
 
             if ($data instanceof \JsonSerializable) {
