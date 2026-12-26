@@ -95,6 +95,70 @@ final class TypeAtRuntimeTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{0: \Closure(Arrayy): Arrayy}>
+     */
+    public static function partsProvider(): array
+    {
+        return [
+            'chunk'            => [static fn ($c) => $c->chunk(2)],
+            'chunk, not lazy'  => [static fn ($c) => $c->chunk(2)->getValues()],
+            'chunk and filter' => [static fn ($c) => $c->chunk(2)->filter(static fn () => true)],
+            'split'            => [static fn ($c) => $c->split(2)],
+            'group'            => [static fn ($c) => $c->group(static fn ($object) => \count($object) > 1 ? 1 : 0)],
+        ];
+    }
+
+    /**
+     * @dataProvider partsProvider
+     *
+     * @param \Closure(Arrayy): Arrayy $method
+     */
+    public function testForeachKeepsTheTypeOfTheParts(\Closure $method): void
+    {
+        $objects = [new \ArrayObject([1]), new \ArrayObject([2]), new \ArrayObject([3, 4])];
+        $collections = [
+            Collection::construct(\ArrayObject::class, $objects),
+            InstanceCollection::construct(\ArrayObject::class, $objects),
+            InstancesCollection::construct([\ArrayObject::class, \ArrayIterator::class], $objects),
+            new DetectFirstValueTypeCollection($objects),
+        ];
+
+        foreach ($collections as $collection) {
+            $parts = $method($collection);
+
+            foreach ([$parts, $parts->getIterator(), $parts->getBackwardsGenerator()] as $iterable) {
+                $all = [];
+                foreach ($iterable as $part) {
+                    static::assertInstanceOf(\get_class($collection), $part);
+                    $all[] = $part->getArray();
+                    static::assertSame($objects[0], $part->add($objects[0])->last());
+
+                    try {
+                        $part->add(new \stdClass());
+                        static::fail('An object of another class was added.');
+                    } catch (\TypeError $e) {
+                        static::assertStringContainsString('expected to be of type {ArrayObject', $e->getMessage());
+                    }
+                }
+
+                static::assertCount(2, $all);
+                static::assertCount(3, \array_merge(...$all));
+            }
+        }
+    }
+
+    public function testIteratorKeepsTheType(): void
+    {
+        $parts = Collection::construct('int', [1, 2, 3])->chunk(2)->getValues();
+
+        foreach ([$parts->getIterator(), \unserialize(\serialize($parts->getIterator()))] as $iterator) {
+            static::assertInstanceOf(ArrayyIterator::class, $iterator);
+            static::assertSame([1, 2, 4], $iterator->offsetGet(0)->add(4)->getArray());
+            static::assertSame([[1, 2], [3]], \array_map(static fn ($part) => $part->getArray(), \iterator_to_array($iterator)));
+        }
+    }
+
     public function testDetectFirstValueTypeCollection(): void
     {
         $collection = new DetectFirstValueTypeCollection([1, 2]);

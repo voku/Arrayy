@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arrayy;
 
+use Arrayy\Type\TypeInterface;
 use Arrayy\TypeCheck\TypeCheckArray;
 use Arrayy\TypeCheck\TypeCheckInterface;
 use Arrayy\TypeCheck\TypeCheckPhpDoc;
@@ -561,7 +562,8 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                     yield from $generator;
                 },
                 null,
-                static::class
+                static::class,
+                $this->getTypeForNewObject()
             );
 
             return $iterator;
@@ -570,7 +572,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $iterator = $this->getIteratorClass();
 
         if ($iterator === ArrayyIterator::class) {
-            return new $iterator($this->toArray(), 0, static::class);
+            return new $iterator($this->toArray(), 0, static::class, $this->getTypeForNewObject());
         }
 
         $return = new $iterator($this->toArray());
@@ -1711,10 +1713,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function countValues(): self
     {
-        /** @phpstan-var static $return - help for phpstan */
-        $return = $this->internalCreate(\array_count_values($this->toArray()), $this->iteratorClass);
-
-        return $return;
+        return $this->internalCreate(\array_count_values($this->toArray()), $this->iteratorClass);
     }
 
     /**
@@ -8512,6 +8511,16 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         bool $checkPropertiesInConstructor = true
     ): self {
         return static::create($data, $iteratorClass, $checkPropertiesInConstructor);
+    }
+
+    /**
+     * @return TypeInterface|null
+     *                            <p>The type, if a new object needs it as a parameter, or null if the class itself
+     *                            knows how to create an object.</p>
+     */
+    protected function getTypeForNewObject(): ?TypeInterface
+    {
+        return null;
     }
 
     /**

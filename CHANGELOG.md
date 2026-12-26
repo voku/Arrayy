@@ -1,5 +1,13 @@
 # Changelog
 
+### 7.13.5 (2026-12-26)
+
+#### Fixed
+
+- `foreach` over the parts of a collection, e.g. from `chunk()`, `split()` or `group()`, keeps a type that is only given at runtime (PR #227).
+  - `Collection::construct()` and `collection()`: the parts had no type, so `add()` was a `TypeError` for every value.
+  - `InstanceCollection` and `InstancesCollection`: the loop itself was a `TypeError`.
+
 ### 7.13.4 (2026-12-26)
 
 #### Fixed

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Arrayy;
 
+use Arrayy\Type\TypeInterface;
+
 /**
  * @template TKey of array-key
  * @template T
@@ -19,15 +21,22 @@ class ArrayyIterator extends \ArrayIterator
     private $class;
 
     /**
+     * @var TypeInterface|null
+     */
+    private $type;
+
+    /**
      * @param array<int|string,mixed> $array
      * @param int                     $flags
      * @param string                  $class
+     * @param TypeInterface|null      $type  <p>The type for new objects, if the class itself does not know it.</p>
      *
      * @phpstan-param array<TKey,T> $array
      */
-    public function __construct(array $array = [], int $flags = 0, string $class = '')
+    public function __construct(array $array = [], int $flags = 0, string $class = '', ?TypeInterface $type = null)
     {
         $this->class = $class;
+        $this->type = $type;
 
         parent::__construct($array, $flags);
     }
@@ -41,8 +50,7 @@ class ArrayyIterator extends \ArrayIterator
         $value = parent::current();
 
         if (\is_array($value)) {
-            $class = $this->class;
-            $value = $class::create($value, static::class, false);
+            $value = $this->createObject($value);
         }
 
         return $value;
@@ -63,10 +71,23 @@ class ArrayyIterator extends \ArrayIterator
         $value = parent::offsetGet($offset);
 
         if (\is_array($value)) {
-            $class = $this->class;
-            $value = $class::create($value, static::class, false);
+            $value = $this->createObject($value);
         }
 
         return $value;
+    }
+
+    /**
+     * @param array<array-key,mixed> $value
+     *
+     * @return Arrayy<array-key,mixed,array<array-key,mixed>>
+     */
+    private function createObject(array $value): Arrayy
+    {
+        $class = $this->class;
+
+        return $this->type === null
+            ? $class::create($value, static::class, false)
+            : new $class($value, static::class, false, $this->type);
     }
 }

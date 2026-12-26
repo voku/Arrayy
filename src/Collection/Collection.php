@@ -231,11 +231,9 @@ class Collection extends AbstractCollection
     }
 
     /**
-     * @return TypeInterface|null
-     *                            <p>The type, if a new object needs it as a parameter, or null if the class itself
-     *                            knows how to create an object.</p>
+     * {@inheritdoc}
      */
-    private function getTypeForNewObject(): ?TypeInterface
+    protected function getTypeForNewObject(): ?TypeInterface
     {
         $type = $this->getType();
         if ($type !== $this->properties || !$type instanceof TypeInterface) {
