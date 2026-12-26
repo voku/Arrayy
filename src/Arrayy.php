@@ -5526,14 +5526,11 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $initial = $callable($initial, $value, $key);
         }
 
-        /** @var static $return - help for phpstan */
-        $return = $this->internalCreate(
+        return $this->internalCreate(
             $initial,
             $this->iteratorClass,
             false
         );
-
-        return $return;
     }
 
     /**

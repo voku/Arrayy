@@ -138,7 +138,7 @@ final class TypeAtRuntimeTest extends TestCase
         }
 
         $this->expectException(\TypeError::class);
-        new StringCollection(new \NoRewindIterator($create([['a.b', 1]])));
+        static::assertCount(0, new StringCollection(new \NoRewindIterator($create([['a.b', 1]]))));
     }
 
     public function testFilterByInACollectionOfArrays(): void
