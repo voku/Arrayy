@@ -1,5 +1,17 @@
 # Changelog
 
+### 7.13.3 (2026-12-26)
+
+#### Fixed
+
+- `get()` with a path like `'*.user.name'` no longer loses values (PR #225). After the `*`, only a path with one part worked for arrays and other objects, a longer one gave the fallback.
+  - `a([['user' => ['name' => 'Lars']]])->get('*.user.name')` gives `Arrayy['Lars']`. It gave `null`.
+  - It also works if nested `Arrayy` objects use another separator, see `changeSeparator()`. They gave `null` for every element.
+  - With another separator, `'*/a/b'` no longer finds the key `'a.b'`, only `'a/b'`.
+  - `get('*.name', null, $array)` uses the given array. It used the data of the object.
+  - For a typed collection, `get('*.name')` was a `TypeError`, because the names were checked against the type of the collection.
+  - A property that is not public is left out. It was an error.
+
 ### 7.13.2 (2026-12-25)
 
 #### Fixed

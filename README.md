@@ -71,6 +71,17 @@ $arrayy->get('Lars'); // ['lastname' => 'Moelleken']
 $arrayy->get('Lars.lastname'); // 'Moelleken'
 ```
 
+With a `*` at the beginning of the path, you get the value from every element:
+
+```php
+$arrayy = new A([
+    ['user' => ['name' => 'Lars']],
+    ['user' => ['name' => 'Sven']],
+]);
+
+$arrayy->get('*.user.name'); // Arrayy['Lars', 'Sven']
+```
+
 ### Access via "array"-syntax:
 
 ```php
@@ -1966,10 +1977,13 @@ $arrayy['user.firstname'] = 'Lars';
 $arrayy['user']['lastname']; // Moelleken
 $arrayy['user.lastname']; // Moelleken
 $arrayy['user.firstname']; // Lars
+// ---
+$arrayy = a([['user' => ['name' => 'Lars']], ['user' => ['name' => 'Sven']]]);
+$arrayy->get('*.user.name'); // Arrayy['Lars', 'Sven']
 </code>
 
 **Parameters:**
-- `int|string $key <p>The key to look for.</p>`
+- `int|string $key <p>The key to look for. A path that starts with "*" gets the value from every element.</p>`
 - `mixed $fallback <p>Value to fallback to.</p>`
 - `array|null $array <p>The array to get from, if it's set to "null" we use the current array from the class.</p>`
 - `bool $useByReference`

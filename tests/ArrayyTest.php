@@ -7595,6 +7595,139 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
         static::assertSame($expected, $services->getArray());
     }
 
+    /**
+     * @return array<string, array{0: array<mixed>, 1: string, 2: mixed}>
+     */
+    public static function pathWithAStarProvider(): array
+    {
+        $object = static function (array $properties): \stdClass {
+            return (object) $properties;
+        };
+        $names = [['user' => ['name' => 'Lars']], ['user' => ['name' => 'Sven']]];
+
+        return [
+            'arrays, one part'             => [[['p' => 1], ['p' => 2]], '*.p', [1, 2]],
+            'arrays, two parts'            => [$names, '*.user.name', ['Lars', 'Sven']],
+            'arrays, three parts'          => [[['p' => ['q' => ['r' => 1]]]], '*.p.q.r', [1]],
+            'arrays, own keys'             => [['x' => ['p' => ['q' => 1]], 'y' => ['p' => ['q' => 2]]], '*.p.q', [1, 2]],
+            'arrays, int key'              => [[['a', ['b', 'c']], ['d', ['e', 'f']]], '*.1.0', ['b', 'e']],
+            'arrays, some without it'      => [[['p' => ['q' => 1]], ['p' => 2], 3, [], ['p' => ['q' => 4]]], '*.p.q', [1, 4]],
+            'arrays, falsy values'         => [[['p' => ['q' => 0]], ['p' => ['q' => false]], ['p' => ['q' => '']]], '*.p.q', [0, false, '']],
+            'arrays, null'                 => [[['p' => ['q' => null]], ['p' => ['q' => 1]]], '*.p.q', [1]],
+            'arrays, array as value'       => [[['p' => ['q' => [1, 2]]]], '*.p.q', [[1, 2]]],
+            'arrays, nothing'              => [$names, '*.user.age', 'fallback'],
+            'arrays, only the first part'  => [$names, '*.user.name.x', 'fallback'],
+            'Arrayy objects'               => [[new A(['p' => ['q' => 1]]), new A(['p' => ['q' => 2]])], '*.p.q', [1, 2]],
+            'Arrayy objects, some without' => [[new A(['p' => ['q' => 1]]), new A(['p' => 2])], '*.p.q', [1, null]],
+            'Arrayy object in an array'    => [[['p' => new A(['q' => 1])]], '*.p.q', [1]],
+            'ArrayObject'                  => [[new \ArrayObject(['p' => ['q' => 1]])], '*.p.q', [1]],
+            'objects'                      => [[$object(['p' => $object(['q' => 1])]), $object(['p' => ['q' => 2]])], '*.p.q', [1, 2]],
+            'mixed'                        => [[$object(['p' => ['q' => 1]]), ['p' => ['q' => 2]], new A(['p' => ['q' => 3]])], '*.p.q', [1, 2, 3]],
+            'only a star'                  => [$names, '*', 'fallback'],
+            'star as last part'            => [$names, '*.*', 'fallback'],
+        ];
+    }
+
+    /**
+     * @dataProvider pathWithAStarProvider
+     *
+     * @param array<mixed> $array
+     * @param string       $path
+     * @param mixed        $expected
+     */
+    public function testGetWithAStar(array $array, string $path, $expected): void
+    {
+        $arrayy = new A($array);
+        $before = $arrayy->getArray();
+
+        $result = $arrayy->get($path, 'fallback');
+        static::assertSame($expected, $result instanceof A ? $result->getArray() : $result);
+        static::assertSame($expected !== 'fallback', $arrayy->has($path));
+        static::assertSame($before, $arrayy->getArray());
+
+        // The same with another separator, and with a given array.
+        $result = (new A($array))->changeSeparator('/')->get(\str_replace('.', '/', $path), 'fallback');
+        static::assertSame($expected, $result instanceof A ? $result->getArray() : $result);
+
+        $result = (new A([['p' => ['q' => 'other']]]))->get($path, 'fallback', $array);
+        static::assertSame($expected, $result instanceof A ? $result->getArray() : $result);
+    }
+
+    public function testGetWithAStarAndAKeyWithADot(): void
+    {
+        $arrayy = new A([['p.q' => 1, 'p' => ['q' => 2]], ['p' => ['q' => 3]]]);
+
+        static::assertSame([1, 3], $arrayy->get('*.p.q')->getArray());
+    }
+
+    public function testGetWithMoreThanOneStar(): void
+    {
+        $expected = [[1, 2], [3]];
+        $arrays = [[['p' => ['q' => 1]], ['p' => ['q' => 2]]], [['p' => ['q' => 3]]], [['x' => 4]], 5];
+
+        static::assertSame($expected, (new A($arrays))->get('*.*.p.q')->toArray(true));
+        static::assertSame($expected, (new A([new A($arrays[0]), new A($arrays[1])]))->get('*.*.p.q')->toArray(true));
+        static::assertNull((new A($arrays))->get('*.*.nope'));
+    }
+
+    public function testGetWithAStarAndNestedSeparators(): void
+    {
+        $create = static function (string $separator, array $array): A {
+            return (new A($array))->changeSeparator($separator);
+        };
+        $slash = $create('/', ['p' => ['q' => 1]]);
+        $dot = $create('.', ['p' => ['q' => 2]]);
+
+        static::assertSame([1, 2], $create('/', [$slash, $dot])->get('*/p/q')->getArray());
+        static::assertSame([1, 2], $create('.', [$slash, $dot])->get('*.p.q')->getArray());
+
+        // A key that is the same as the path comes first.
+        $slash->set('p.q', 3);
+        static::assertSame(['p' => ['q' => 1], 'p.q' => 3], $slash->getArray());
+        static::assertSame([3, 2], $create('.', [$slash, $dot])->get('*.p.q')->getArray());
+        static::assertSame([1, 2], $create('/', [$slash, $dot])->get('*/p/q')->getArray());
+    }
+
+    public function testGetWithAStarAndPropertiesThatAreNotPublic(): void
+    {
+        $object = new class() {
+            /** @var int */
+            public $open = 1;
+
+            /** @var int */
+            private $hidden = 2;
+
+            public function getHidden(): int
+            {
+                return $this->hidden;
+            }
+        };
+
+        static::assertSame([1], (new A([$object]))->get('*.open')->getArray());
+        static::assertSame('fallback', (new A([$object]))->get('*.hidden', 'fallback'));
+        static::assertSame(2, $object->getHidden());
+    }
+
+    public function testGetWithAStarInATypedCollection(): void
+    {
+        $create = static function (string $name): \stdClass {
+            return (object) ['name' => $name, 'address' => (object) ['city' => 'city of ' . $name]];
+        };
+        $collection = \Arrayy\Collection\Collection::construct(\stdClass::class, [$create('a'), $create('b')]);
+
+        static::assertSame(['a', 'b'], $collection->get('*.name')->getArray());
+        static::assertSame(['city of a', 'city of b'], $collection->get('*.address.city')->getArray());
+        static::assertTrue($collection->has('*.address.city'));
+        static::assertFalse($collection->has('*.address.street'));
+
+        $strings = (new \Arrayy\Type\StringCollection())->get('*.x', null, [['x' => 1]]);
+        static::assertSame([1], $strings->getArray());
+
+        // The type still counts for values that are added later.
+        $this->expectException(\TypeError::class);
+        $strings->add(2);
+    }
+
     public function testStaticCreateFromObjectVars(): void
     {
         $a = new \stdClass();
