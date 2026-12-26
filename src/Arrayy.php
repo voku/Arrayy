@@ -251,7 +251,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $return = $this->get($key, null, null, true);
 
         if (\is_array($return) === true) {
-            $return = static::create(
+            $return = $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -378,7 +378,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -1058,7 +1058,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             if ($item instanceof self) {
                 $result[$prefix . $key] = $item->appendToEachKey($prefix);
             } elseif (\is_array($item)) {
-                $result[$prefix . $key] = self::create($item, $this->iteratorClass, false)
+                $result[$prefix . $key] = $this->internalCreate($item, $this->iteratorClass, false)
                     ->appendToEachKey($prefix)
                     ->toArray();
             } else {
@@ -1066,7 +1066,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return self::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -1093,7 +1093,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             if ($item instanceof self) {
                 $result[$key] = $item->appendToEachValue($prefix);
             } elseif (\is_array($item)) {
-                $result[$key] = self::create($item, $this->iteratorClass, false)->appendToEachValue($prefix)->toArray();
+                $result[$key] = $this->internalCreate($item, $this->iteratorClass, false)->appendToEachValue($prefix)->toArray();
             } elseif (\is_object($item) === true) {
                 $result[$key] = $item;
             } else {
@@ -1101,7 +1101,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return self::create($result, $this->iteratorClass, false);
+        return $this->internalCreate($result, $this->iteratorClass, false);
     }
 
     /**
@@ -1169,7 +1169,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $closure($value, $key);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $that->toArray(),
             $this->iteratorClass,
             false
@@ -1261,7 +1261,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $return[$key] = $value;
         }
 
-        return static::create(
+        return $this->internalCreate(
             $return,
             $this->iteratorClass,
             false
@@ -1353,7 +1353,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             };
         }
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -1712,7 +1712,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function countValues(): self
     {
         /** @phpstan-var static $return - help for phpstan */
-        $return = self::create(\array_count_values($this->toArray()), $this->iteratorClass);
+        $return = $this->internalCreate(\array_count_values($this->toArray()), $this->iteratorClass);
 
         return $return;
     }
@@ -1892,34 +1892,14 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public static function createFromObject(\Traversable $object): self
     {
-        // init
         $arrayy = static::create();
-        $data = [];
-
-        if ($object instanceof self) {
-            $objectArray = $object->getGenerator();
-        } else {
-            $objectArray = $object;
-        }
 
         /**
          * @psalm-suppress ImpureMethodCall - object is already re-created
          */
-        foreach ($objectArray as $key => $value) {
-            if ($key === null) {
-                continue;
-            }
-
-            if (\array_key_exists($key, $data)) {
-                // An iterator can have the same key again, then the later value replaces the first one.
-                $arrayy->internalSetAll($data, true);
-                $data = [];
-            }
-
-            $data[$key] = $value;
+        foreach (self::partsWithUniqueKeys($object instanceof self ? $object->getGenerator() : $object) as $data) {
+            $arrayy->internalSetAll($data, true);
         }
-
-        $arrayy->internalSetAll($data, true);
 
         return $arrayy;
     }
@@ -2223,7 +2203,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -2258,7 +2238,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -2299,7 +2279,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -2353,7 +2333,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -2378,7 +2358,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function diffReverse(array $array = []): self
     {
-        return static::create(
+        return $this->internalCreate(
             \array_diff($array, $this->toArray()),
             $this->iteratorClass,
             false
@@ -2400,7 +2380,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function divide(): self
     {
-        return static::create(
+        return $this->internalCreate(
             [
                 $this->keys(),
                 $this->values(),
@@ -2439,7 +2419,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array[$key] = $closure($value, $key);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -2527,7 +2507,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             ++$count;
         }
 
-        return static::create(
+        return $this->internalCreate(
             $tmpArray,
             $this->iteratorClass,
             false
@@ -2610,7 +2590,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             };
         }
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -2698,14 +2678,14 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $result = \array_values(
             \array_filter(
                 $this->toArray(false, true),
-                static function ($item) use (
+                function ($item) use (
                     $property,
                     $value,
                     $ops,
                     $comparisonOp
                 ) {
                     $item = (array) $item;
-                    $itemArrayy = static::create($item);
+                    $itemArrayy = $this->internalCreate($item, ArrayyIterator::class, false);
                     $item[$property] = $itemArrayy->get($property, []);
 
                     return $ops[$comparisonOp]($item, $property, $value);
@@ -2713,7 +2693,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             )
         );
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -2881,7 +2861,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array = \array_splice($arrayTmp, 0, $number);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -2910,7 +2890,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array = \array_splice($arrayTmp, 0, $number);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -2968,7 +2948,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -3040,7 +3020,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         if ($key === null) {
-            return static::create(
+            return $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -3055,7 +3035,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         if (\array_key_exists($key, $usedArray) === true) {
             if (\is_array($usedArray[$key])) {
-                return static::create(
+                return $this->internalCreate(
                     [],
                     $this->iteratorClass,
                     false
@@ -3097,7 +3077,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
 
             if (\is_array($usedArrayTmp)) {
-                return static::create(
+                return $this->internalCreate(
                     [],
                     $this->iteratorClass,
                     false
@@ -3111,7 +3091,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             return $fallback instanceof \Closure ? $fallback() : $fallback;
         }
 
-        return static::create(
+        return $this->internalCreate(
             [],
             $this->iteratorClass,
             false
@@ -3350,7 +3330,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             };
         }
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -3534,7 +3514,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         $this->generatorToArray(false);
 
-        return static::create(
+        return $this->internalCreate(
             \array_values($this->array),
             $this->iteratorClass,
             false
@@ -3603,7 +3583,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -3718,7 +3698,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return static::create(
+        return $this->internalCreate(
             $results,
             $this->iteratorClass,
             false
@@ -3784,7 +3764,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         if ($keepKeys) {
             // array_uintersect() needs a callback that orders its values, which arbitrary values do not have.
-            return static::create(
+            return $this->internalCreate(
                 \array_filter(
                     $this->toArray(),
                     static function ($value) use ($search): bool {
@@ -3796,7 +3776,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             );
         }
 
-        return static::create(
+        return $this->internalCreate(
             \array_values(\array_intersect($this->toArray(), $search)),
             $this->iteratorClass,
             false
@@ -3817,7 +3797,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function intersectionMulti(...$array): self
     {
-        return static::create(
+        return $this->internalCreate(
             \array_values(\array_intersect($this->toArray(), ...$array)),
             $this->iteratorClass,
             false
@@ -3873,7 +3853,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array = $this->map($callable);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -4016,7 +3996,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 &&
                 (\is_array($value) || $value instanceof \Traversable)
                 &&
-                self::create($value)->isSequential() === false
+                $this->internalCreate($value)->isSequential() === false
             ) {
                 return false;
             }
@@ -4131,7 +4111,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 $strict
             );
 
-            return static::create(
+            return $this->internalCreate(
                 $array,
                 $this->iteratorClass,
                 false
@@ -4181,7 +4161,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             };
         }
 
-        return static::create(
+        return $this->internalCreate(
             $arrayFunction,
             $this->iteratorClass,
             false
@@ -4302,7 +4282,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function lastsImmutable(?int $number = null): self
     {
         if ($this->isEmpty()) {
-            return static::create(
+            return $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -4318,7 +4298,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 $poppedValue = (array) $poppedValue;
             }
 
-            $arrayy = static::create(
+            $arrayy = $this->internalCreate(
                 $poppedValue,
                 $this->iteratorClass,
                 false
@@ -4404,7 +4384,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
          */
         $useArguments = \func_num_args() > 2;
 
-        return static::create(
+        return $this->internalCreate(
             function () use ($useArguments, $callable, $useKeyAsSecondParameter, $arguments) {
                 foreach ($this->getGenerator() as $key => $value) {
                     if ($useArguments) {
@@ -4559,7 +4539,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result = \array_replace($this->toArray(), $array);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -4601,7 +4581,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result = \array_merge($this->toArray(), $array);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -4642,7 +4622,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result = \array_replace($array, $this->toArray());
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -4684,7 +4664,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result = \array_merge($array, $this->toArray());
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -4804,7 +4784,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $output = [];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $output,
             $this->iteratorClass,
             false
@@ -4839,7 +4819,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array = [$key => $tmpValue] + $array;
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -4870,7 +4850,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array += [$key => $tmpValue];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -4927,7 +4907,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $arrayFunction,
             $this->iteratorClass,
             false
@@ -4958,7 +4938,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -4979,7 +4959,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function pad(int $size, $value): self
     {
-        return static::create(
+        return $this->internalCreate(
             \array_pad($this->toArray(), $size, $value),
             $this->iteratorClass,
             false
@@ -5015,7 +4995,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return [self::create($matches), self::create($noMatches)];
+        return [$this->internalCreate($matches), $this->internalCreate($noMatches)];
     }
 
     /**
@@ -5121,7 +5101,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator,
             $this->iteratorClass,
             false
@@ -5148,7 +5128,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             if ($item instanceof self) {
                 $result[$key] = $item->prependToEachKey($suffix);
             } elseif (\is_array($item)) {
-                $result[$key] = self::create(
+                $result[$key] = $this->internalCreate(
                     $item,
                     $this->iteratorClass,
                     false
@@ -5159,7 +5139,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return self::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -5186,7 +5166,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             if ($item instanceof self) {
                 $result[$key] = $item->prependToEachValue($suffix);
             } elseif (\is_array($item)) {
-                $result[$key] = self::create(
+                $result[$key] = $this->internalCreate(
                     $item,
                     $this->iteratorClass,
                     false
@@ -5199,7 +5179,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return self::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -5294,7 +5274,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $this->generatorToArray();
 
         if ($this->count() === 0) {
-            return static::create(
+            return $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -5304,7 +5284,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         if ($number === null) {
             $arrayRandValue = [$this->array[\array_rand($this->array)]];
 
-            return static::create(
+            return $this->internalCreate(
                 $arrayRandValue,
                 $this->iteratorClass,
                 false
@@ -5314,7 +5294,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $arrayTmp = $this->array;
         \shuffle($arrayTmp);
 
-        return static::create(
+        return $this->internalCreate(
             $arrayTmp,
             $this->iteratorClass,
             false
@@ -5389,7 +5369,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         $result = (array) \array_rand($this->array, $number);
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -5415,7 +5395,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $this->generatorToArray();
 
         if ($this->count() === 0) {
-            return static::create(
+            return $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -5547,7 +5527,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         /** @var static $return - help for phpstan */
-        $return = static::create(
+        $return = $this->internalCreate(
             $initial,
             $this->iteratorClass,
             false
@@ -5572,7 +5552,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         foreach ($this->getGenerator() as $val) {
             if (\is_array($val)) {
-                $result[] = static::create($val)->reduce_dimension($unique)->toArray();
+                $result[] = $this->internalCreate($val)->reduce_dimension($unique)->toArray();
             } else {
                 $result[] = [$val];
             }
@@ -5580,7 +5560,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         $result = $result === [] ? [] : \array_merge(...$result);
 
-        $resultArrayy = static::create($result);
+        $resultArrayy = $this->internalCreate($result);
 
         /**
          * @psalm-suppress ImpureMethodCall - object is already re-created
@@ -5640,7 +5620,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return static::create(
+        return $this->internalCreate(
             $filtered,
             $this->iteratorClass,
             false
@@ -5670,7 +5650,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 $this->internalRemove($k);
             }
 
-            return static::create(
+            return $this->internalCreate(
                 $this->toArray(),
                 $this->iteratorClass,
                 false
@@ -5679,7 +5659,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         $this->internalRemove($key);
 
-        return static::create(
+        return $this->internalCreate(
             $this->toArray(),
             $this->iteratorClass,
             false
@@ -5722,7 +5702,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         \array_shift($tmpArray);
 
-        return static::create(
+        return $this->internalCreate(
             $tmpArray,
             $this->iteratorClass,
             false
@@ -5748,7 +5728,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         \array_pop($tmpArray);
 
-        return static::create(
+        return $this->internalCreate(
             $tmpArray,
             $this->iteratorClass,
             false
@@ -5788,7 +5768,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $this->array = \array_values($this->array);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $this->array,
             $this->iteratorClass,
             false
@@ -5809,10 +5789,10 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     public function repeat($times): self
     {
         if ($times === 0) {
-            return static::create([], $this->iteratorClass);
+            return $this->internalCreate([], $this->iteratorClass);
         }
 
-        return static::create(
+        return $this->internalCreate(
             \array_fill(0, (int) $times, $this->toArray()),
             $this->iteratorClass,
             false
@@ -5888,7 +5868,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $data = [];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $data,
             $this->iteratorClass,
             false
@@ -5932,7 +5912,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $data = [];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $data,
             $this->iteratorClass,
             false
@@ -5964,7 +5944,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $result = [];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $result,
             $this->iteratorClass,
             false
@@ -5999,7 +5979,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $array[$key] = $replacement;
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -6052,7 +6032,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
     {
         $tmpArray = $this->toArray();
 
-        return static::create(
+        return $this->internalCreate(
             \array_splice($tmpArray, $from),
             $this->iteratorClass,
             false
@@ -6203,7 +6183,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $return = [];
 
         if ($this->array === []) {
-            return static::create(
+            return $this->internalCreate(
                 [],
                 $this->iteratorClass,
                 false
@@ -6223,7 +6203,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
                 : ($this->entryAtPath((string) $index) ?? []);
         }
 
-        return static::create(
+        return $this->internalCreate(
             $return,
             $this->iteratorClass,
             false
@@ -6355,7 +6335,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -6526,7 +6506,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function slice(int $offset, ?int $length = null, bool $preserveKeys = false)
     {
-        return static::create(
+        return $this->internalCreate(
             \array_slice(
                 $this->toArray(),
                 $offset,
@@ -6742,7 +6722,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
 
         // Transform all values into their results.
         if ($sorter) {
-            $arrayy = static::create(
+            $arrayy = $this->internalCreate(
                 $array,
                 $this->iteratorClass,
                 false
@@ -6770,7 +6750,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         // Sort by the results and replace by original values
         \array_multisort($results, $direction, $strategy, $array);
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -6800,7 +6780,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             $replacement
         );
 
-        return static::create(
+        return $this->internalCreate(
             $tmpArray,
             $this->iteratorClass,
             false
@@ -6838,7 +6818,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         // The size of a piece depends on the number of elements, so lazy data is read here.
         $array = $this->toArray(false, $keepKeys);
 
-        return static::create(
+        return $this->internalCreate(
             \array_chunk($array, \max(1, (int) \ceil(\count($array) / $numberOfPieces)), $keepKeys),
             $this->iteratorClass,
             false
@@ -6882,7 +6862,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
         };
 
-        return static::create(
+        return $this->internalCreate(
             $generator(),
             $this->iteratorClass,
             false
@@ -6913,7 +6893,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             list($array[$swapA], $array[$swapB]) = [$array[$swapB], $array[$swapA]];
         }
 
-        return static::create(
+        return $this->internalCreate(
             $array,
             $this->iteratorClass,
             false
@@ -7050,7 +7030,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         /** @var static $return  - help for phpstan */
-        $return = static::create(
+        $return = $this->internalCreate(
             $return,
             $this->iteratorClass,
             false
@@ -7224,7 +7204,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function values(): self
     {
-        return static::create(
+        return $this->internalCreate(
             function () {
                 foreach ($this->getGenerator() as $value) {
                     yield $value;
@@ -8002,7 +7982,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     private function getFromElements(array $elements, array $segments): self
     {
-        $return = static::create([], $this->iteratorClass, false);
+        $return = $this->internalCreate([], $this->iteratorClass, false);
 
         // The values are not from the first level of this object, so its types do not count for them.
         $properties = $return->properties;
@@ -8088,6 +8068,33 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         }
 
         return $entry;
+    }
+
+    /**
+     * Split the values of an iterator, so that no part has the same key more than once: a later value has to replace
+     * the first one.
+     *
+     * @param \Traversable<mixed,mixed> $iterable
+     *
+     * @return \Generator<int,array<array-key,mixed>>
+     */
+    private static function partsWithUniqueKeys(\Traversable $iterable): \Generator
+    {
+        $part = [];
+        foreach ($iterable as $key => $value) {
+            if ($key === null) {
+                continue;
+            }
+
+            if (\array_key_exists($key, $part)) {
+                yield $part;
+                $part = [];
+            }
+
+            $part[$key] = $value;
+        }
+
+        yield $part;
     }
 
     /**
@@ -8430,11 +8437,23 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
             }
 
             if ($data instanceof \Generator) {
-                return static::createFromGeneratorImmutable($data)->toArray();
+                return \iterator_to_array($data, true);
             }
 
             if ($data instanceof \Traversable) {
-                return static::createFromObject($data)->toArray();
+                $parts = \iterator_to_array(self::partsWithUniqueKeys($data), false);
+                if (\count($parts) === 1) {
+                    return $parts[0];
+                }
+
+                // Not "static": the types are checked later, here it is only about the values.
+                $values = new self();
+                $values->pathSeparator = $this->pathSeparator;
+                foreach ($parts as $part) {
+                    $values->internalSetAll($part, false);
+                }
+
+                return $values->toArray();
             }
 
             if ($data instanceof \JsonSerializable) {
@@ -8486,6 +8505,28 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $this->unsetOffset($key);
 
         return true;
+    }
+
+    /**
+     * Create the object for the result of a method. A class that needs more than the data for it, e.g. a type, can
+     * overwrite this method.
+     *
+     * @param mixed  $data
+     * @param string $iteratorClass
+     * @param bool   $checkPropertiesInConstructor
+     *
+     * @return static
+     *
+     * @phpstan-param class-string<\Arrayy\ArrayyIterator<TKey,T>> $iteratorClass
+     * @phpstan-return static
+     * @psalm-mutation-free
+     */
+    protected function internalCreate(
+        $data = [],
+        string $iteratorClass = ArrayyIterator::class,
+        bool $checkPropertiesInConstructor = true
+    ): self {
+        return static::create($data, $iteratorClass, $checkPropertiesInConstructor);
     }
 
     /**

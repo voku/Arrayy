@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Arrayy\Collection;
 
+use Arrayy\Arrayy;
 use Arrayy\ArrayyIterator;
 use Arrayy\Type\TypeInterface;
 use Arrayy\TypeCheck\TypeCheckArray;
@@ -178,6 +179,28 @@ class Collection extends AbstractCollection
     public function getType()
     {
         return $this->properties;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function internalCreate(
+        $data = [],
+        string $iteratorClass = ArrayyIterator::class,
+        bool $checkPropertiesInConstructor = true
+    ): Arrayy {
+        $type = $this->getType();
+        if ($type !== $this->properties || !$type instanceof TypeInterface) {
+            // The class itself knows its type.
+            return parent::internalCreate($data, $iteratorClass, $checkPropertiesInConstructor);
+        }
+
+        return new static( // @phpstan-ignore new.static
+            $data,
+            $iteratorClass,
+            $checkPropertiesInConstructor,
+            $type
+        );
     }
 
     /**

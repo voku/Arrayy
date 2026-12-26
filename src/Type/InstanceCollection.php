@@ -6,6 +6,8 @@ namespace Arrayy\Type;
 
 use Arrayy\ArrayyIterator;
 use Arrayy\Collection\Collection;
+use Arrayy\TypeCheck\TypeCheckArray;
+use Arrayy\TypeCheck\TypeCheckInterface;
 
 /**
  * @template TKey of array-key
@@ -15,17 +17,17 @@ use Arrayy\Collection\Collection;
 final class InstanceCollection extends Collection implements TypeInterface
 {
     /**
-     * @param array<object> $data
-     * @param string|null   $iteratorClass
-     * @param bool|null     $checkPropertiesInConstructor
-     * @param string|null   $className
+     * @param mixed                      $data                         <p>The objects.</p>
+     * @param string|null                $iteratorClass
+     * @param bool|null                  $checkPropertiesInConstructor
+     * @param string|TypeCheckArray|null $className
      *
-     * @phpstan-param array<TKey,T> $data
+     * @phpstan-param array<array-key,T>|array<TKey,T>|\Arrayy\Arrayy<TKey,T,array<TKey,T>> $data
      * @phpstan-param class-string<\Arrayy\ArrayyIterator<TKey,T>>|null $iteratorClass
-     * @phpstan-param class-string<T>|null $className
+     * @phpstan-param class-string<T>|TypeCheckArray<array-key,TypeCheckInterface>|null $className
      */
     public function __construct(
-        array $data = [],
+        $data = [],
         ?string $iteratorClass = null,
         ?bool $checkPropertiesInConstructor = null,
         $className = null

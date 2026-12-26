@@ -398,7 +398,7 @@ $YOURcollection->add($YOURobject2); // add one more object
 // Or, if you don't want to create new classes ... 
 // ... and you don't need typehints and autocompletion via classes.
 //
-// $YOURcollection = \Arrayy\Collection::construct(YOURInterface::class, [$YOURobject1]);
+// $YOURcollection = \Arrayy\Collection\Collection::construct(YOURInterface::class, [$YOURobject1]);
 // $YOURcollection->add($YOURobject2); // add one more object
 
 // Or, if you don't like classes at all. ;-)

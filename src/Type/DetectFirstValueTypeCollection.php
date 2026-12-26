@@ -67,6 +67,28 @@ final class DetectFirstValueTypeCollection extends Collection implements TypeInt
     }
 
     /**
+     * {@inheritdoc}
+     */
+    protected function internalCreate(
+        $data = [],
+        string $iteratorClass = ArrayyIterator::class,
+        bool $checkPropertiesInConstructor = true
+    ): Arrayy {
+        if ($data instanceof \Closure || $data instanceof \Generator) {
+            // The first value is needed for the type.
+            $data = (new Arrayy($data))->toArray();
+        }
+
+        $return = parent::internalCreate($data, $iteratorClass, $checkPropertiesInConstructor);
+        if ($data === []) {
+            $return->getTypeHelper = $this->getTypeHelper;
+            $return->properties = $this->properties;
+        }
+
+        return $return;
+    }
+
+    /**
      * @param mixed $value
      *
      * @return string
