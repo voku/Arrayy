@@ -1713,10 +1713,7 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
      */
     public function countValues(): self
     {
-        /** @phpstan-var static $return - help for phpstan */
-        $return = $this->internalCreate(\array_count_values($this->toArray()), $this->iteratorClass);
-
-        return $return;
+        return $this->internalCreate(\array_count_values($this->toArray()), $this->iteratorClass);
     }
 
     /**
