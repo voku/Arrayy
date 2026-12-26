@@ -7680,6 +7680,12 @@ final class ArrayyTest extends \PHPUnit\Framework\TestCase
 
         static::assertSame([1, 2], $create('/', [$slash, $dot])->get('*/p/q')->getArray());
         static::assertSame([1, 2], $create('.', [$slash, $dot])->get('*.p.q')->getArray());
+
+        // A key that is the same as the path comes first.
+        $slash->set('p.q', 3);
+        static::assertSame(['p' => ['q' => 1], 'p.q' => 3], $slash->getArray());
+        static::assertSame([3, 2], $create('.', [$slash, $dot])->get('*.p.q')->getArray());
+        static::assertSame([1, 2], $create('/', [$slash, $dot])->get('*/p/q')->getArray());
     }
 
     public function testGetWithAStarAndPropertiesThatAreNotPublic(): void

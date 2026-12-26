@@ -8012,15 +8012,13 @@ class Arrayy extends \ArrayObject implements \IteratorAggregate, \ArrayAccess, \
         $isNested = \count($segments) > 1;
         foreach ($elements as $element) {
             if ($element instanceof self) {
-                // An element can have its own separator.
-                $elementSeparator = $element->pathSeparator ?: '.';
-                $return->add(
-                    $element->get(
-                        $isNested && $elementSeparator !== $this->pathSeparator
-                            ? \implode($elementSeparator, $segments)
-                            : $path
-                    )
-                );
+                $elementPath = $path;
+                if ($isNested && $element->pathSeparator !== $this->pathSeparator && !$element->keyExists($path)) {
+                    // The element has its own separator.
+                    $elementPath = \implode($element->pathSeparator ?: '.', $segments);
+                }
+
+                $return->add($element->get($elementPath));
 
                 continue;
             }
