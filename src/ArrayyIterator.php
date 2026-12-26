@@ -42,6 +42,25 @@ class ArrayyIterator extends \ArrayIterator
     }
 
     /**
+     * Set the class for nested arrays, if the constructor did not get it: an own iterator class can have another
+     * constructor.
+     *
+     * @param string             $class
+     * @param TypeInterface|null $type
+     *
+     * @return void
+     *
+     * @internal
+     */
+    public function internalSetClassIfMissing(string $class, ?TypeInterface $type): void
+    {
+        if (!$this->class) {
+            $this->class = $class;
+            $this->type = $type;
+        }
+    }
+
+    /**
      * @return Arrayy|mixed will return a "Arrayy"-object instead of an array
      */
     #[\ReturnTypeWillChange]
@@ -84,7 +103,7 @@ class ArrayyIterator extends \ArrayIterator
      */
     private function createObject(array $value): Arrayy
     {
-        $class = $this->class;
+        $class = $this->class ?: Arrayy::class;
 
         return $this->type === null
             ? $class::create($value, static::class, false)
